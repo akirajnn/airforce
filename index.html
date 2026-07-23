@@ -25,6 +25,35 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--whi
   display:flex;align-items:center;padding:0 8px;gap:10px;
   font-size:11px;z-index:1000;
 }
+#night-toggle,#about-toggle{
+  background:#111;border:1px solid #444;color:#999;
+  font-family:var(--font);font-size:10px;padding:2px 7px;
+  border-radius:3px;cursor:pointer;letter-spacing:0.5px;
+}
+#night-toggle:hover,#about-toggle:hover{border-color:#666;color:#ddd}
+#night-toggle.active{background:#3a1010;border-color:#a03030;color:#ff7a7a}
+#about-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.85);
+  display:none;align-items:center;justify-content:center;
+  z-index:2100;padding:20px;
+}
+#about-box{
+  max-width:480px;width:100%;background:#0d0d0d;
+  border:1px solid #333;border-radius:6px;
+  padding:24px 26px 20px;position:relative;
+  box-shadow:0 8px 30px rgba(0,0,0,0.6);
+  font-family:var(--font);
+}
+#about-close{
+  position:absolute;top:10px;right:10px;
+  background:none;border:1px solid #444;color:#999;
+  width:26px;height:26px;border-radius:4px;cursor:pointer;
+  font-family:var(--font);font-size:12px;
+}
+#about-close:hover{color:#fff;border-color:#777}
+#about-title{color:var(--amber);font-size:15px;letter-spacing:1.5px;margin-bottom:14px;padding-right:24px}
+#about-body{color:#ddd;font-size:13px;line-height:2;white-space:pre-line}
+#about-foot{margin-top:16px;padding-top:10px;border-top:1px solid #262626;color:#555;font-size:10px;letter-spacing:2px}
 #status-bar .gps-badge{padding:2px 6px;border-radius:2px;font-size:10px;font-weight:bold}
 .gps-none{background:#ff1744;color:#fff}
 .gps-degraded{background:#ffb300;color:#000}
@@ -38,9 +67,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--whi
 #pfd-panel{
   flex:0 0 55%;position:relative;
   background:var(--panel);border-right:2px solid #333;
-  overflow:hidden;
+  overflow:hidden;display:flex;flex-direction:column;
 }
 canvas#pfd-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
+#mfd-view-pfd{flex:1;position:relative;overflow:hidden;display:none;flex-direction:column}
+#pfd-upper{flex:3;position:relative;overflow:hidden;min-height:0}
+#ewd-panel{flex:2;position:relative;overflow:hidden;min-height:0;border-top:2px solid #333;background:#03120f}
+canvas#ewd-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 #mfd-panel{
   flex:0 0 45%;position:relative;
   background:#0a0a0a;overflow:hidden;
@@ -80,9 +113,9 @@ canvas#pfd-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   #pfd-panel{flex:0 0 50%;border-right:none;border-bottom:2px solid #333}
   #mfd-panel{flex:0 0 50%}
 }
-/* ── MFD 頁簽列 ─────────────────────── */
+/* ── 頁簽列（左：MCDU/PFD，右：NAV/WX RADAR） ─────────────────────── */
 #mfd-panel{display:flex;flex-direction:column}
-#mfd-tab-bar{
+#mfd-tab-bar,#pfd-tab-bar{
   height:28px;display:flex;align-items:center;flex-shrink:0;
   background:#050505;border-bottom:1px solid #2a2a2a;padding:0 6px;gap:3px;
 }
@@ -164,11 +197,116 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
   width:28px;height:24px;background:#1a1a1a;border:1px solid #555;
   color:var(--white);font-family:var(--font);cursor:pointer;font-size:14px;
 }
+/* ── MCDU（A320 CDU 樣式，可觸控操作） ─────────────────────── */
+.fpl-wpt-label{background:transparent;border:none;box-shadow:none;color:var(--magenta);font-family:var(--font);font-size:10px}
+
+#mfd-view-mcdu{
+  flex:1;display:flex;position:relative;overflow:hidden;background:#050505;
+}
+#mcdu-unit{
+  width:400px;position:absolute;top:50%;left:50%;
+  transform-origin:center center;
+  transform:translate(-50%,-50%) scale(1);
+  background:linear-gradient(160deg,#5c6572,#3a414c);
+  border-radius:14px;padding:14px 12px 14px;
+  box-shadow:inset 0 0 0 2px #262b33, 0 4px 16px rgba(0,0,0,0.6);
+}
+.mcdu-screw{position:absolute;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#999,#222);box-shadow:inset 0 0 1px #000,0 0 1px rgba(0,0,0,0.6)}
+.mcdu-screw.tl{top:7px;left:7px} .mcdu-screw.tr{top:7px;right:7px}
+.mcdu-screw.bl{bottom:7px;left:7px} .mcdu-screw.br{bottom:7px;right:7px}
+
+#mcdu-screen-wrap{display:grid;grid-template-columns:22px 1fr 22px;gap:4px;margin-bottom:10px}
+#mcdu-lsk-l,#mcdu-lsk-r{display:flex;flex-direction:column;padding-top:24px;gap:5px}
+.mcdu-lsk{height:18px;background:#aeb4bc;border:1px solid #666d78;border-radius:2px;cursor:pointer;padding:0}
+.mcdu-lsk:active{background:#7d8490}
+
+#mcdu-screen{
+  grid-column:2;background:#000;border-radius:4px;padding:7px 8px 6px;
+  box-shadow:inset 0 0 10px rgba(0,0,0,0.85), 0 0 0 3px #1a1d22;
+  transition:filter 0.15s;font-family:var(--font);
+}
+.mcdu-scr-title{display:flex;justify-content:space-between;color:var(--cyan);
+  font-size:11px;letter-spacing:1px;margin-bottom:4px;white-space:nowrap;overflow:hidden}
+.mcdu-scr-lines{display:flex;flex-direction:column;gap:5px}
+.mcdu-scr-row{display:flex;justify-content:space-between;align-items:center;height:18px;font-size:12px}
+.mcdu-scr-l{color:var(--green);white-space:pre}
+.mcdu-scr-r{color:var(--green);text-align:right;white-space:pre}
+.mcdu-scr-row.active .mcdu-scr-l,.mcdu-scr-row.active .mcdu-scr-r{color:var(--magenta)}
+.mcdu-scr-row.dim .mcdu-scr-l,.mcdu-scr-row.dim .mcdu-scr-r{color:#3a4a3a}
+.mcdu-scr-scratch{margin-top:6px;padding-top:5px;border-top:1px solid #1a1a1a;
+  color:#fff;font-size:13px;min-height:16px;letter-spacing:1px}
+.mcdu-scr-scratch.err{color:var(--amber)}
+
+.mcdu-key{
+  background:#c9cdd3;border:1px solid #7a8188;border-radius:3px;
+  color:#111;font-family:var(--font);font-size:10px;font-weight:bold;
+  padding:6px 2px;cursor:pointer;letter-spacing:0.2px;line-height:1.2;
+}
+.mcdu-key:active{background:#9aa0a8}
+.mcdu-key.clr{color:#a11d1d}
+
+#mcdu-fnkeys{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.mcdu-fnrow{display:flex;gap:4px;align-items:center}
+.mcdu-fnrow .mcdu-key{flex:1}
+.mcdu-knob{
+  width:24px;height:24px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 35% 30%,#5a5f66,#20242a);
+  border:1px solid #111;color:#ddd;font-size:7px;text-align:center;line-height:1.1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.mcdu-knob:active{filter:brightness(1.3)}
+
+#mcdu-navrow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+#mcdu-navrow .mcdu-key{flex:0 0 auto;padding:6px 8px}
+#mcdu-dpad{display:grid;grid-template-columns:repeat(3,24px);grid-template-rows:repeat(2,22px);gap:2px;margin-left:auto}
+#mcdu-dpad .mcdu-key{padding:0}
+
+#mcdu-keypads{display:flex;gap:8px}
+#mcdu-numpad{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:26px;gap:4px;width:98px;flex-shrink:0}
+#mcdu-alphapad{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:26px;gap:4px;flex:1}
+
+/* ── 夜間紅光模式：PFD／WX RADAR／NAV／MCDU 全部轉暗紅色調，降低亮度避免刺眼 ── */
+body.night-mode{
+  --green:#ff4d4d; --cyan:#ff7a5c; --magenta:#ff2e4d; --amber:#ff9a3c; --white:#ffb3ab;
+}
+.night-mode #pfd-upper,
+.night-mode #ewd-panel,
+.night-mode #mfd-view-nav,
+.night-mode #mfd-view-wx{
+  filter: grayscale(1) brightness(0.62) sepia(1) hue-rotate(-50deg) saturate(4.5) contrast(1.05);
+}
+.night-mode #mcdu-unit{
+  background:linear-gradient(160deg,#2b2b2b,#1a1a1a);
+}
+.night-mode .mcdu-screw{
+  background:radial-gradient(circle at 35% 35%,#5a3a3a,#1a0f0f);
+}
+.night-mode #mcdu-screen{
+  box-shadow:inset 0 0 10px rgba(255,20,20,0.25), 0 0 0 3px #241414;
+}
+.night-mode .mcdu-scr-scratch{color:#ff8a8a}
+.night-mode .mcdu-scr-row.dim .mcdu-scr-l,
+.night-mode .mcdu-scr-row.dim .mcdu-scr-r{color:#4a2a2a}
+.night-mode .mcdu-key,
+.night-mode .mcdu-lsk{
+  background:#2e1c1c;border-color:#5a2a2a;color:#ff5c5c;
+  box-shadow:0 0 5px rgba(255,40,40,0.35);
+}
+.night-mode .mcdu-key:active,
+.night-mode .mcdu-lsk:active{background:#4a2424}
+.night-mode .mcdu-key.clr{color:#ff8a4d}
+.night-mode .mcdu-knob{
+  background:radial-gradient(circle at 35% 30%,#3a2020,#160a0a);
+  color:#ff8a8a;
+}
 </style>
 </head>
 <body>
 <div id="status-bar">
   <span>G1000</span>
+  <button id="about-toggle" title="About">ℹ ABOUT</button>
+  <button id="night-toggle" title="夜間紅光模式">🌙 NIGHT</button>
   <span class="gps-badge gps-none" id="gps-status">GPS: 無訊號</span>
   <span id="sim-badge">[SIM]</span>
   <span id="https-warn">⚠ 需要 HTTPS 才能使用感應器</span>
@@ -177,7 +315,87 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
 
 <div id="app-root">
   <div id="pfd-panel">
-    <canvas id="pfd-canvas"></canvas>
+    <!-- 頁簽列：MCDU / PFD -->
+    <div id="pfd-tab-bar">
+      <button class="mfd-tab active" data-tab="mcdu">MCDU</button>
+      <button class="mfd-tab" data-tab="pfd">PFD</button>
+    </div>
+    <!-- MCDU 頁面（A320 CDU 觸控複刻） -->
+    <div id="mfd-view-mcdu">
+      <div id="mcdu-unit">
+        <span class="mcdu-screw tl"></span><span class="mcdu-screw tr"></span>
+        <span class="mcdu-screw bl"></span><span class="mcdu-screw br"></span>
+
+        <div id="mcdu-screen-wrap">
+          <div id="mcdu-lsk-l"></div>
+          <div id="mcdu-screen">
+            <div class="mcdu-scr-title">
+              <span id="mcdu-scr-title-l">FLIGHT PLAN</span>
+              <span id="mcdu-scr-title-r">0WPT 0NM</span>
+            </div>
+            <div class="mcdu-scr-lines" id="mcdu-scr-lines"></div>
+            <div class="mcdu-scr-scratch" id="mcdu-scr-scratch">&nbsp;</div>
+          </div>
+          <div id="mcdu-lsk-r"></div>
+        </div>
+
+        <div id="mcdu-fnkeys">
+          <div class="mcdu-fnrow">
+            <button class="mcdu-key" data-fn="DIR">DIR</button>
+            <button class="mcdu-key" data-fn="PROG">PROG</button>
+            <button class="mcdu-key" data-fn="PERF">PERF</button>
+            <button class="mcdu-key" data-fn="INIT">INIT</button>
+            <button class="mcdu-key" data-fn="DATA">DATA</button>
+            <div class="mcdu-knob" id="mcdu-brt" title="亮度+">BRT</div>
+          </div>
+          <div class="mcdu-fnrow">
+            <button class="mcdu-key" data-fn="F-PLN" style="font-size:9px">F-PLN</button>
+            <button class="mcdu-key" data-fn="RAD NAV" style="font-size:9px">RAD NAV</button>
+            <button class="mcdu-key" data-fn="FUEL PRED" style="font-size:8px">FUEL PRED</button>
+            <button class="mcdu-key" data-fn="SEC F-PLN" style="font-size:8px">SEC F-PLN</button>
+            <button class="mcdu-key" data-fn="ATC COMM" style="font-size:8px">ATC COMM</button>
+            <button class="mcdu-key" data-fn="MCDU MENU" style="font-size:7px">MCDU<br>MENU</button>
+            <div class="mcdu-knob" id="mcdu-dim" title="亮度−">DIM</div>
+          </div>
+        </div>
+
+        <div id="mcdu-navrow">
+          <button class="mcdu-key" data-fn="AIRPORT">AIR<br>PORT</button>
+          <div id="mcdu-dpad">
+            <span></span><button class="mcdu-key" data-arrow="up">▲</button><span></span>
+            <button class="mcdu-key" data-arrow="left">◄</button><span></span><button class="mcdu-key" data-arrow="right">►</button>
+          </div>
+          <button class="mcdu-key" data-arrow="down" style="margin-left:-2px">▼</button>
+        </div>
+
+        <div id="mcdu-keypads">
+          <div id="mcdu-numpad">
+            <button class="mcdu-key" data-ch="1">1</button>
+            <button class="mcdu-key" data-ch="2">2</button>
+            <button class="mcdu-key" data-ch="3">3</button>
+            <button class="mcdu-key" data-ch="4">4</button>
+            <button class="mcdu-key" data-ch="5">5</button>
+            <button class="mcdu-key" data-ch="6">6</button>
+            <button class="mcdu-key" data-ch="7">7</button>
+            <button class="mcdu-key" data-ch="8">8</button>
+            <button class="mcdu-key" data-ch="9">9</button>
+            <button class="mcdu-key" data-ch=".">.</button>
+            <button class="mcdu-key" data-ch="0">0</button>
+            <button class="mcdu-key" id="mcdu-pm">+/&minus;</button>
+          </div>
+          <div id="mcdu-alphapad"></div>
+        </div>
+      </div>
+    </div>
+    <!-- PFD 頁面（上：A321neo 樣式姿態儀，下：EWD 引擎/警告顯示） -->
+    <div id="mfd-view-pfd">
+      <div id="pfd-upper">
+        <canvas id="pfd-canvas"></canvas>
+      </div>
+      <div id="ewd-panel">
+        <canvas id="ewd-canvas"></canvas>
+      </div>
+    </div>
   </div>
   <div id="mfd-panel">
     <!-- 頁簽列 -->
@@ -210,6 +428,7 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
       <div id="wx-title">
         <span id="wx-title-left">WEATHER</span>
         <span id="wx-radar-time" style="color:#ffb300;font-size:10px">RADAR --:--Z</span>
+        <span id="wx-sat-status" style="color:#ffb300;font-size:10px"></span>
         <span id="wx-title-right">STAB ON</span>
       </div>
       <div id="wx-scale">
@@ -234,7 +453,7 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
       <div id="wx-map-controls">
         <button id="wx-zoom-in">+</button>
         <button id="wx-zoom-out">−</button>
-        <button id="wx-orient-btn" class="active">HDG<br>UP</button>
+        <button id="wx-orient-btn">NTH<br>UP</button>
       </div>
       <div id="wx-tilt-ctrl">
         <button id="wx-tilt-up">▲</button>
@@ -258,28 +477,73 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
   <button id="btn-ios-perm">允許感應器存取</button>
 </div>
 
+<div id="about-modal">
+  <div id="about-box">
+    <button id="about-close">✕</button>
+    <h2 id="about-title"></h2>
+    <p id="about-body"></p>
+    <div id="about-foot">G1000</div>
+  </div>
+</div>
+
 <script>
+// ═══════════════════════════════════════════════
+// 0. 語系（跟隨系統語言：中文系統顯示中文，其餘一律英文）
+// ═══════════════════════════════════════════════
+const LANG = /^zh/i.test(navigator.language || navigator.userLanguage || '') ? 'zh' : 'en';
+function t(zh, en){ return LANG === 'zh' ? zh : en; }
+document.title = t('G1000 飛控儀表板', 'G1000 Flight Instrument Dashboard');
+document.documentElement.lang = LANG === 'zh' ? 'zh-TW' : 'en';
+
+// 靜態文字／提示文字套用語系（此 script 在相關 DOM 之後才執行，元素已存在）
+document.getElementById('night-toggle').title = t('夜間紅光模式', 'Night red-light mode');
+document.getElementById('https-warn').textContent = t('⚠ 需要 HTTPS 才能使用感應器', '⚠ HTTPS required for sensor access');
+document.getElementById('orient-status').textContent = t('姿態: 等待中', 'ATT: WAITING');
+document.getElementById('mcdu-brt').title = t('亮度+', 'Brightness +');
+document.getElementById('mcdu-dim').title = t('亮度−', 'Brightness −');
+document.getElementById('btn-center').title = t('中心鎖定', 'Center lock');
+document.querySelector('#ios-modal h2').textContent = t('啟用感應器', 'Enable Sensors');
+document.querySelector('#ios-modal p').textContent = t('iOS 需要您的授權才能存取陀螺儀與方向感應器', 'iOS requires your permission to access the gyroscope and orientation sensors');
+document.getElementById('btn-ios-perm').textContent = t('允許感應器存取', 'Allow Sensor Access');
+document.getElementById('gps-status').textContent = t('GPS: 無訊號', 'GPS: NO SIGNAL');
+
+// About：這個計畫的創作初衷
+document.getElementById('about-title').textContent = t('關於這個計畫', 'ABOUT THIS PROJECT');
+document.getElementById('about-body').textContent = t(
+`我一直很喜歡飛行，但現實中有太多門檻讓我無法真正成為飛行員——高昂的訓練費用、嚴格的法規與體檢，還有時間與機會的限制，都讓「開飛機」這件事離我很遠。
+
+於是我做了這個儀表板。每次開車的時候，看著螢幕上的姿態儀、速度表、飛行計畫，就好像自己真的坐在駕駛艙裡，朝著某個目的地飛去。
+
+這是我用自己的方式，完成這個夢想。`,
+`I've always loved flying, but too many things in real life stood between me and actually becoming a pilot — the cost of training, strict regulations and medical requirements, and simply never having the time or opportunity. All of that kept "flying a plane" just out of reach.
+
+So I built this dashboard instead. Every time I drive and watch the attitude indicator, the speed tape, the flight plan on screen, it feels like I'm really sitting in the cockpit, flying toward somewhere.
+
+This is my own way of living out that dream.`
+);
+
 // ═══════════════════════════════════════════════
 // A. 配置常數
 // ═══════════════════════════════════════════════
 const LW = 800, LH = 600; // 邏輯畫布尺寸
 
 const C = {
-  skyTop:'#0d2a52', skyMid:'#1e5fa8',
-  groundMid:'#5c3a0a', groundBot:'#2a1500',
+  skyTop:'#0f4faa', skyMid:'#1e7fe0',
+  groundMid:'#d99a1c', groundBot:'#8a5c08',
   amber:'#ffb300', green:'#00e676', white:'#e8e8e8',
-  red:'#ff1744', cyan:'#00e5ff', tapeBg:'#141414',
+  red:'#ff1744', cyan:'#00e5ff', tapeBg:'#041018',
   bezel:'#1a1a1a', horizon:'#ffffff',
-  pitchLine:'rgba(255,255,255,0.8)',
+  pitchLine:'rgba(255,255,255,0.9)',
+  tealFrame:'#1f7a82', tealTick:'#bdeef2',
 };
 
-// PFD 版面區域（邏輯座標）
-const AI = {x:90, y:30, w:540, h:400, cx:360, cy:230};
-const SPD_TAPE = {x:0, y:0, w:88, h:LH};
-const ALT_TAPE = {x:LW-88, y:0, w:88, h:LH};
-const HDG_TAPE = {x:90, y:540, w:540, h:60};
-const VSI_GAUGE = {x:LW-86, y:120, w:86, h:260};
-const COMPASS = {cx:360, cy:570, r:38};
+// PFD 版面區域（邏輯座標，A321neo 樣式：直長圓角姿態球 + 上方 FMA）
+const FMA = {x:90, y:0, w:610, h:30};
+const AI = {cx:395, cy:262, w:300, h:430}; // 直長圓角（stadium）姿態球
+const SPD_TAPE = {x:0, y:30, w:90, h:490};
+const ALT_TAPE = {x:700, y:30, w:70, h:460};
+const VSI_BAR = {x:770, y:30, w:30, h:490};
+const HDG_TAPE = {x:90, y:522, w:610, h:48};
 
 // ═══════════════════════════════════════════════
 // B. 狀態物件
@@ -298,6 +562,10 @@ const STATE = {
   simMode:false,
   simTime:0,
   lastFrameTs:0,
+  // 2000cc 汽車油耗模擬（僅供顯示參考，非實際車輛數據）
+  fuelFlowLph:0, fuelFlowL100:0,
+  tripDistKm:0, tripFuelL:0, avgL100:0,
+  _fuelLastTs:null,
 };
 
 const MAP = {
@@ -455,11 +723,11 @@ function updateGpsStatusUI(){
   const el = document.getElementById('gps-status');
   switch(STATE.gpsFixQuality){
     case 'good':
-      el.textContent='GPS: 良好'; el.className='gps-badge gps-good'; break;
+      el.textContent=t('GPS: 良好','GPS: GOOD'); el.className='gps-badge gps-good'; break;
     case 'degraded':
-      el.textContent='GPS: 弱'; el.className='gps-badge gps-degraded'; break;
+      el.textContent=t('GPS: 弱','GPS: WEAK'); el.className='gps-badge gps-degraded'; break;
     default:
-      el.textContent='GPS: 無訊號'; el.className='gps-badge gps-none';
+      el.textContent=t('GPS: 無訊號','GPS: NO SIGNAL'); el.className='gps-badge gps-none';
   }
 }
 
@@ -469,7 +737,7 @@ function updateGpsStatusUI(){
 function onOrientation(evt){
   if(evt.alpha === null) return;
   STATE.orientationAvailable = true;
-  document.getElementById('orient-status').textContent='姿態: 正常';
+  document.getElementById('orient-status').textContent=t('姿態: 正常','ATT: OK');
   document.getElementById('orient-status').style.color='#00e676';
 
   const rawHdg = evt.webkitCompassHeading != null
@@ -527,6 +795,17 @@ function initMap(){
     color:'#ffffff', weight:1, opacity:0.4, dashArray:'5,5',
   }).addTo(MAP.instance);
 
+  // 飛行計畫航線 / 目前航段 / 航路點標記
+  MAP.fplRoute = L.polyline([],{
+    color:'#ff00ff', weight:2, opacity:0.8, dashArray:'2,6',
+  }).addTo(MAP.instance);
+
+  MAP.fplActiveLeg = L.polyline([],{
+    color:'#ff00ff', weight:3, opacity:0.95,
+  }).addTo(MAP.instance);
+
+  MAP.fplMarkers = [];
+
   // 控制按鈕
   document.getElementById('btn-zoom-in').onclick=()=> MAP.instance.zoomIn();
   document.getElementById('btn-zoom-out').onclick=()=> MAP.instance.zoomOut();
@@ -567,6 +846,15 @@ function updateMap(){
     WXMAP.instance.setView(pos, WXMAP.instance.getZoom(), {animate:false});
   }
 
+  // 飛行計畫目前航段指示線
+  if(FPL.waypoints.length && STATE.lat != null){
+    const aw = FPL.waypoints[FPL.activeIndex];
+    if(aw) MAP.fplActiveLeg.setLatLngs([pos, [aw.lat, aw.lon]]);
+    else MAP.fplActiveLeg.setLatLngs([]);
+  } else {
+    MAP.fplActiveLeg.setLatLngs([]);
+  }
+
   updateMFDOverlay();
 }
 
@@ -595,13 +883,30 @@ function setupCanvas(){
 }
 
 function resizeCanvas(){
-  const panel = document.getElementById('pfd-panel');
+  const panel = document.getElementById('pfd-upper');
   canvas.width  = panel.clientWidth  * window.devicePixelRatio;
   canvas.height = panel.clientHeight * window.devicePixelRatio;
   canvas.style.width  = panel.clientWidth+'px';
   canvas.style.height = panel.clientHeight+'px';
   scaleX = canvas.width  / LW;
   scaleY = canvas.height / LH;
+}
+
+// ── EWD（引擎/警告顯示，精簡版：GPS 車速 + 模擬 2000cc 車輛油耗） ──
+let ewdCanvas, ewdCtx;
+const EWD_LW = 800, EWD_LH = 420; // EWD 邏輯畫布尺寸
+function setupEwdCanvas(){
+  ewdCanvas = document.getElementById('ewd-canvas');
+  ewdCtx = ewdCanvas.getContext('2d');
+  resizeEwdCanvas();
+  window.addEventListener('resize', resizeEwdCanvas);
+}
+function resizeEwdCanvas(){
+  const panel = document.getElementById('ewd-panel');
+  ewdCanvas.width  = panel.clientWidth  * window.devicePixelRatio;
+  ewdCanvas.height = panel.clientHeight * window.devicePixelRatio;
+  ewdCanvas.style.width  = panel.clientWidth+'px';
+  ewdCanvas.style.height = panel.clientHeight+'px';
 }
 
 function lx(x){ return x*scaleX; }
@@ -632,135 +937,158 @@ function avFont(size){ return `${ls(size)}px 'Share Tech Mono',monospace`; }
 // I. PFD 儀表繪製
 // ═══════════════════════════════════════════════
 
-// I-1. 人工地平線
+// 直長圓角（stadium／膠囊形）姿態球外框路徑：上下為半圓帽，左右為直邊
+function aiStadiumPath(){
+  const {cx,cy,w,h} = AI;
+  const rx = w/2;
+  const top = cy - h/2 + rx;
+  const bot = cy + h/2 - rx;
+  ctx.beginPath();
+  ctx.arc(lx(cx), ly(top), ls(rx), Math.PI, Math.PI*2);
+  ctx.lineTo(lx(cx)+ls(rx), ly(bot));
+  ctx.arc(lx(cx), ly(bot), ls(rx), 0, Math.PI);
+  ctx.lineTo(lx(cx)-ls(rx), ly(top));
+  ctx.closePath();
+}
+
+// I-1. 人工地平線（A321neo 樣式：直長圓角姿態球）
 function drawAI(){
-  const {x,y,w,h,cx,cy} = AI;
+  const {cx,cy,w,h} = AI;
+  const rx = w/2;
+  const topY = cy - h/2 + rx;
   ctx.save();
-  clipRect(x,y,w,h,6);
+  aiStadiumPath();
+  ctx.clip();
 
   const pitchPx = STATE.pitch * ls(4.8);
   const rollRad = STATE.roll * Math.PI/180;
+  const bw = ls(rx)*3.2;
 
   // 以 AI 中心旋轉（滾轉）
   ctx.translate(lx(cx), ly(cy));
   ctx.rotate(rollRad);
   ctx.translate(-lx(cx), -ly(cy));
 
-  const skyH = ly(h)*2;
-  const gndH = ly(h)*2;
+  const skyH = ls(h)*2;
+  const gndH = ls(h)*2;
 
   // 天空
   const skyGrad = ctx.createLinearGradient(0, ly(cy)-pitchPx-skyH, 0, ly(cy)-pitchPx);
   skyGrad.addColorStop(0, C.skyTop);
   skyGrad.addColorStop(1, C.skyMid);
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(lx(x)-lx(w), ly(cy)-pitchPx-skyH, lx(w)*3, skyH);
+  ctx.fillRect(lx(cx)-bw/2, ly(cy)-pitchPx-skyH, bw, skyH);
 
   // 地面
   const gndGrad = ctx.createLinearGradient(0, ly(cy)-pitchPx, 0, ly(cy)-pitchPx+gndH);
   gndGrad.addColorStop(0, C.groundMid);
   gndGrad.addColorStop(1, C.groundBot);
   ctx.fillStyle = gndGrad;
-  ctx.fillRect(lx(x)-lx(w), ly(cy)-pitchPx, lx(w)*3, gndH);
+  ctx.fillRect(lx(cx)-bw/2, ly(cy)-pitchPx, bw, gndH);
 
   // 地平線
   ctx.strokeStyle = C.horizon;
-  ctx.lineWidth = ls(2);
+  ctx.lineWidth = ls(2.5);
   ctx.beginPath();
-  ctx.moveTo(lx(x)-lx(w), ly(cy)-pitchPx);
-  ctx.lineTo(lx(x+w)+lx(w), ly(cy)-pitchPx);
+  ctx.moveTo(lx(cx)-bw/2, ly(cy)-pitchPx);
+  ctx.lineTo(lx(cx)+bw/2, ly(cy)-pitchPx);
   ctx.stroke();
 
-  // 俯仰梯（每 5° 一格）
+  // 俯仰梯（括號式刻度，每 5° 一格，中央留白給機徵符號）
   ctx.strokeStyle = C.pitchLine;
-  ctx.fillStyle = C.white;
   ctx.font = avFont(11);
   ctx.textAlign = 'center';
   for(let deg=-30; deg<=30; deg+=5){
     if(deg===0) continue;
     const yy = ly(cy) - pitchPx - deg*ls(4.8);
-    const ww = deg%10===0 ? ls(70) : ls(40);
-    ctx.lineWidth = deg%10===0 ? ls(1.5) : ls(1);
+    const half = deg%10===0 ? ls(38) : ls(22);
+    const gap = ls(16);
+    const tick = (deg%10===0 && deg<0) ? ls(6) : 0; // 俯衝刻度下端加短勾，符合空巴風格
+    ctx.lineWidth = deg%10===0 ? ls(1.8) : ls(1.2);
+    // 左段
     ctx.beginPath();
-    ctx.moveTo(lx(cx)-ww/2, yy);
-    ctx.lineTo(lx(cx)+ww/2, yy);
+    ctx.moveTo(lx(cx)-gap-half, yy);
+    ctx.lineTo(lx(cx)-gap, yy);
+    if(tick){ ctx.lineTo(lx(cx)-gap, yy+tick); }
+    ctx.stroke();
+    // 右段
+    ctx.beginPath();
+    ctx.moveTo(lx(cx)+gap, yy);
+    ctx.lineTo(lx(cx)+gap+half, yy);
+    if(tick){ ctx.lineTo(lx(cx)+gap, yy+tick); }
     ctx.stroke();
     if(deg%10===0){
       ctx.fillStyle = C.white;
-      ctx.fillText(Math.abs(deg), lx(cx)+ww/2+ls(8), yy+ls(4));
-      ctx.fillText(Math.abs(deg), lx(cx)-ww/2-ls(8), yy+ls(4));
+      ctx.fillText(Math.abs(deg), lx(cx)-gap-half-ls(10), yy+ls(4));
+      ctx.fillText(Math.abs(deg), lx(cx)+gap+half+ls(10), yy+ls(4));
     }
-    // 小端點
-    ctx.beginPath();
-    ctx.moveTo(lx(cx)-ww/2, yy);
-    ctx.lineTo(lx(cx)-ww/2, yy+(deg>0?ls(5):-ls(5)));
-    ctx.moveTo(lx(cx)+ww/2, yy);
-    ctx.lineTo(lx(cx)+ww/2, yy+(deg>0?ls(5):-ls(5)));
-    ctx.stroke();
   }
 
-  // 滾轉弧（頂部）
+  ctx.restore();
+
+  // 滾轉弧（貼著膠囊頂帽弧線，固定不隨滾轉旋轉）
   ctx.save();
-  ctx.translate(lx(cx), ly(cy)-pitchPx);
-  const bankR = ls(140);
-  ctx.strokeStyle = '#aaa';
-  ctx.lineWidth = ls(1);
+  ctx.translate(lx(cx), ly(topY));
+  const bankR = ls(rx);
+  ctx.strokeStyle = '#ddd';
+  ctx.lineWidth = ls(1.2);
   ctx.beginPath();
-  ctx.arc(0, 0, bankR, -Math.PI*0.85, -Math.PI*0.15);
+  ctx.arc(0, 0, bankR, -Math.PI*0.72, -Math.PI*0.28);
   ctx.stroke();
-  for(const tick of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){
+  for(const tick of [-45,-30,-20,-10,0,10,20,30,45]){
     const tr = tick*Math.PI/180 - Math.PI/2;
-    const tLen = tick%30===0 ? ls(12) : tick%10===0 ? ls(8) : ls(5);
+    const tLen = tick%30===0 ? ls(13) : ls(8);
     ctx.beginPath();
     ctx.moveTo(Math.cos(tr)*bankR, Math.sin(tr)*bankR);
     ctx.lineTo(Math.cos(tr)*(bankR-tLen), Math.sin(tr)*(bankR-tLen));
     ctx.stroke();
   }
-  ctx.restore();
-
-  ctx.restore();
-
-  // 滾轉指針（固定，不隨 restore 一起轉）
-  ctx.save();
-  ctx.translate(lx(cx), ly(cy));
-  ctx.rotate(rollRad);
-  ctx.translate(0, -ls(140));
-  ctx.fillStyle = '#fff';
+  // 固定基準三角（永遠指向正下方，代表機身參考）
+  ctx.fillStyle = '#ddd';
   ctx.beginPath();
-  ctx.moveTo(0, ls(10));
-  ctx.lineTo(-ls(6), -ls(4));
-  ctx.lineTo(ls(6), -ls(4));
+  ctx.moveTo(0, -bankR-ls(2));
+  ctx.lineTo(-ls(6), -bankR-ls(12));
+  ctx.lineTo(ls(6), -bankR-ls(12));
   ctx.closePath();
   ctx.fill();
   ctx.restore();
 
-  // 飛機固定符號
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = ls(3);
+  // 滾轉指針（黃色實心三角，隨滾轉沿弧移動）
+  ctx.save();
+  ctx.translate(lx(cx), ly(topY));
+  ctx.rotate(rollRad);
+  ctx.translate(0, -bankR);
+  ctx.fillStyle = C.amber;
   ctx.beginPath();
-  ctx.moveTo(lx(cx)-ls(45), ly(cy));
-  ctx.lineTo(lx(cx)-ls(10), ly(cy));
-  ctx.moveTo(lx(cx)+ls(10), ly(cy));
-  ctx.lineTo(lx(cx)+ls(45), ly(cy));
-  ctx.stroke();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(lx(cx), ly(cy), ls(4), 0, Math.PI*2);
+  ctx.moveTo(0, ls(4));
+  ctx.lineTo(-ls(7), -ls(9));
+  ctx.lineTo(ls(7), -ls(9));
+  ctx.closePath();
   ctx.fill();
-  // 機翼小尾
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = ls(2);
-  ctx.beginPath();
-  ctx.moveTo(lx(cx)-ls(10), ly(cy));
-  ctx.lineTo(lx(cx)-ls(5), ly(cy)+ls(8));
-  ctx.moveTo(lx(cx)+ls(10), ly(cy));
-  ctx.lineTo(lx(cx)+ls(5), ly(cy)+ls(8));
-  ctx.stroke();
+  ctx.restore();
 
-  // 外框
-  ctx.strokeStyle = '#444';
-  ctx.lineWidth = ls(1.5);
-  ctx.strokeRect(lx(x), ly(y), lx(x+w)-lx(x), ly(y+h)-ly(y));
+  // 飛機固定符號（空巴樣式：黃色機翼＋中心點，不隨姿態旋轉）
+  ctx.strokeStyle = C.amber;
+  ctx.lineWidth = ls(3.5);
+  ctx.beginPath();
+  ctx.moveTo(lx(cx)-ls(50), ly(cy));
+  ctx.lineTo(lx(cx)-ls(14), ly(cy));
+  ctx.lineTo(lx(cx)-ls(8), ly(cy)+ls(9));
+  ctx.moveTo(lx(cx)+ls(14), ly(cy));
+  ctx.lineTo(lx(cx)+ls(50), ly(cy));
+  ctx.moveTo(lx(cx)+ls(14), ly(cy));
+  ctx.lineTo(lx(cx)+ls(8), ly(cy)+ls(9));
+  ctx.stroke();
+  ctx.fillStyle = C.amber;
+  ctx.beginPath();
+  ctx.arc(lx(cx), ly(cy), ls(3.5), 0, Math.PI*2);
+  ctx.fill();
+
+  // 膠囊外框
+  ctx.strokeStyle = C.tealFrame;
+  ctx.lineWidth = ls(2.5);
+  aiStadiumPath();
+  ctx.stroke();
 }
 
 // I-2. 空速帶
@@ -768,7 +1096,7 @@ function drawSpeedTape(){
   const {x,y,w,h} = SPD_TAPE;
   const spd = STATE.airspeedKts;
   const PPK = ls(6); // pixels per knot
-  const CY = ly(h/2);
+  const CY = ly(y) + ly(h/2);
 
   ctx.save();
   clipRect(x,y,w,h);
@@ -792,12 +1120,12 @@ function drawSpeedTape(){
     if(k<0) continue;
     const yy = CY - (k-spd)*PPK;
     const isMajor = k%10===0;
-    ctx.strokeStyle = isMajor ? '#ddd' : '#888';
+    ctx.strokeStyle = isMajor ? C.tealTick : '#2f5a5c';
     ctx.lineWidth = ls(isMajor?1.5:1);
     const tx = lx(x+w) - ls(isMajor?18:10);
     ctx.beginPath(); ctx.moveTo(lx(x+w),yy); ctx.lineTo(tx,yy); ctx.stroke();
     if(isMajor){
-      ctx.fillStyle='#ddd'; ctx.font=avFont(13); ctx.textAlign='right';
+      ctx.fillStyle=C.tealTick; ctx.font=avFont(13); ctx.textAlign='right';
       ctx.fillText(k, lx(x+w)-ls(20), yy+ls(4));
     }
   }
@@ -811,8 +1139,12 @@ function drawSpeedTape(){
   ctx.fillText(Math.round(spd), lx(x+w/2), CY+ls(5));
 
   // 標籤
-  ctx.fillStyle='#888'; ctx.font=avFont(10); ctx.textAlign='center';
+  ctx.fillStyle=C.tealTick; ctx.font=avFont(10); ctx.textAlign='center';
   ctx.fillText('KTS', lx(x+w/2), ly(y)+ls(16));
+
+  // 儀表框（青色邊框，做出獨立側邊表的視覺）
+  ctx.strokeStyle = C.tealFrame; ctx.lineWidth = ls(2);
+  ctx.strokeRect(lx(x)+ls(1), ly(y)+ls(1), lx(x+w)-lx(x)-ls(2), ly(y+h)-ly(y)-ls(2));
 
   ctx.restore();
 }
@@ -822,7 +1154,7 @@ function drawAltTape(){
   const {x,y,w,h} = ALT_TAPE;
   const alt = STATE.altitudeFt;
   const PPH = ls(0.06); // pixels per foot
-  const CY = ly(h/2);
+  const CY = ly(y) + ly(h/2);
   const step = 100;
 
   ctx.save();
@@ -834,12 +1166,12 @@ function drawAltTape(){
   for(let a=Math.floor((alt-range)/step)*step; a<=alt+range; a+=step){
     const yy = CY - (a-alt)*PPH;
     const isMajor = (a/step)%5===0;
-    ctx.strokeStyle = isMajor ? '#ddd' : '#888';
+    ctx.strokeStyle = isMajor ? C.tealTick : '#2f5a5c';
     ctx.lineWidth = ls(isMajor?1.5:1);
     const tx = lx(x) + ls(isMajor?18:10);
     ctx.beginPath(); ctx.moveTo(lx(x),yy); ctx.lineTo(tx,yy); ctx.stroke();
     if(isMajor){
-      ctx.fillStyle='#ddd'; ctx.font=avFont(12); ctx.textAlign='left';
+      ctx.fillStyle=C.tealTick; ctx.font=avFont(12); ctx.textAlign='left';
       ctx.fillText(Math.round(a), lx(x)+ls(20), yy+ls(4));
     }
   }
@@ -852,63 +1184,70 @@ function drawAltTape(){
   ctx.fillStyle=C.amber; ctx.font=avFont(15); ctx.textAlign='center';
   ctx.fillText(Math.round(alt), lx(x+w/2), CY+ls(5));
 
-  ctx.fillStyle='#888'; ctx.font=avFont(10); ctx.textAlign='center';
+  ctx.fillStyle=C.tealTick; ctx.font=avFont(10); ctx.textAlign='center';
   ctx.fillText('FT', lx(x+w/2), ly(y)+ls(16));
 
+  // 儀表框（青色邊框）
+  ctx.strokeStyle = C.tealFrame; ctx.lineWidth = ls(2);
+  ctx.strokeRect(lx(x)+ls(1), ly(y)+ls(1), lx(x+w)-lx(x)-ls(2), ly(y+h)-ly(y)-ls(2));
+
   ctx.restore();
+
+  // QNH 讀數框（標準海平面氣壓，僅作視覺參考，無實際氣壓輸入）
+  const qnhY = y+h+4, qnhH = 22;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(lx(x), ly(qnhY), lx(w), ly(qnhH));
+  ctx.strokeStyle = C.tealFrame; ctx.lineWidth = ls(1.5);
+  ctx.strokeRect(lx(x), ly(qnhY), lx(w), ly(qnhH));
+  ctx.fillStyle = C.tealTick; ctx.font = avFont(11); ctx.textAlign='center';
+  ctx.fillText('QNH 1013', lx(x+w/2), ly(qnhY+qnhH/2)+ls(4));
 }
 
-// I-4. VSI 儀表
-function drawVSI(){
+// I-4. VSI（A321neo 樣式：高度帶旁的垂直速度長條）
+function drawVsiBar(){
+  const {x,y,w,h} = VSI_BAR;
   const vsi = clamp(STATE.vsi, -2000, 2000);
-  const gx = lx(LW-40), gy = ly(LH/2);
-  const r = ls(32);
+  const midY = ly(y) + ly(h/2);
+  const halfSpan = ly(h)*0.42; // ±2000fpm 對應的最大偏移範圍
 
   ctx.save();
-  // 背景弧
-  ctx.strokeStyle='#333'; ctx.lineWidth=ls(6);
-  ctx.beginPath(); ctx.arc(gx,gy,r,-Math.PI*0.9,Math.PI*0.9); ctx.stroke();
+  clipRect(x,y,w,h);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(lx(x),ly(y), lx(w), ly(h));
 
-  // 綠色安全區
-  ctx.strokeStyle=C.green; ctx.lineWidth=ls(5);
-  const a0=-Math.PI*0.9, a1=Math.PI*0.9;
-  const safeRatio = 1000/2000;
-  ctx.beginPath();
-  ctx.arc(gx,gy,r, a0, a0+(a1-a0)*safeRatio/2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(gx,gy,r, a1-(a1-a0)*safeRatio/2, a1);
-  ctx.stroke();
-
-  // 刻度
-  for(const v of [-2000,-1500,-1000,-500,0,500,1000,1500,2000]){
-    const ratio = (v+2000)/4000;
-    const ang = a0 + ratio*(a1-a0);
-    const inner = r-ls(8), outer=r;
-    ctx.strokeStyle='#aaa'; ctx.lineWidth=ls(1.5);
+  ctx.strokeStyle=C.tealTick; ctx.lineWidth=ls(1);
+  ctx.font=avFont(8); ctx.fillStyle=C.tealTick; ctx.textAlign='left';
+  for(const v of [-2000,-1000,0,1000,2000]){
+    const yy = midY - (v/2000)*halfSpan;
+    const tickLen = v===0 ? ls(12) : ls(7);
     ctx.beginPath();
-    ctx.moveTo(gx+Math.cos(ang)*inner, gy+Math.sin(ang)*inner);
-    ctx.lineTo(gx+Math.cos(ang)*outer, gy+Math.sin(ang)*outer);
+    ctx.moveTo(lx(x), yy);
+    ctx.lineTo(lx(x)+tickLen, yy);
     ctx.stroke();
   }
 
-  // 指針
-  const ratio = (vsi+2000)/4000;
-  const ang = a0 + ratio*(a1-a0);
-  ctx.strokeStyle = vsi > 0 ? C.green : (vsi < 0 ? C.amber : '#fff');
-  ctx.lineWidth=ls(3);
+  // 指針（黃色三角＋數值）
+  const py = midY - (vsi/2000)*halfSpan;
+  ctx.fillStyle = C.amber;
   ctx.beginPath();
-  ctx.moveTo(gx,gy);
-  ctx.lineTo(gx+Math.cos(ang)*r*0.85, gy+Math.sin(ang)*r*0.85);
-  ctx.stroke();
+  ctx.moveTo(lx(x), py);
+  ctx.lineTo(lx(x)+ls(13), py-ls(6));
+  ctx.lineTo(lx(x)+ls(13), py+ls(6));
+  ctx.closePath();
+  ctx.fill();
 
-  // 數字
-  const sign = vsi>=0 ? '+':'';
-  ctx.fillStyle=C.white; ctx.font=avFont(9); ctx.textAlign='center';
-  ctx.fillText(sign+Math.round(vsi), gx, gy+ls(14));
-  ctx.fillStyle='#888'; ctx.font=avFont(8);
-  ctx.fillText('FPM', gx, gy+ls(22));
+  if(Math.abs(vsi) > 50){
+    ctx.save();
+    ctx.translate(lx(x)+ls(16), py);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillStyle = C.amber; ctx.font = avFont(9); ctx.textAlign='center';
+    const sign = vsi>=0 ? '+' : '';
+    ctx.fillText(sign+Math.round(vsi), 0, 0);
+    ctx.restore();
+  }
 
+  ctx.strokeStyle=C.tealFrame; ctx.lineWidth=ls(1.5);
+  ctx.strokeRect(lx(x),ly(y),lx(w),ly(h));
   ctx.restore();
 }
 
@@ -930,14 +1269,14 @@ function drawHdgTape(){
     const isMajor = deg%10===0;
     const isCard  = deg%90===0;
     const tH = isCard ? ly(16) : isMajor ? ly(10) : ly(6);
-    ctx.strokeStyle = isCard ? C.white : isMajor ? '#aaa' : '#666';
+    ctx.strokeStyle = isCard ? C.white : isMajor ? C.tealTick : '#2f5a5c';
     ctx.lineWidth = ls(isMajor?1.5:1);
     ctx.beginPath(); ctx.moveTo(xPos,ly(y)); ctx.lineTo(xPos,ly(y)+tH); ctx.stroke();
     if(isMajor){
       const label = isCard
         ? (['N','E','S','W'])[deg/90]
         : String(deg/10).padStart(2,'0');
-      ctx.fillStyle = isCard ? C.white : '#aaa';
+      ctx.fillStyle = isCard ? C.white : C.tealTick;
       ctx.font = avFont(isCard?13:10);
       ctx.textAlign='center';
       ctx.fillText(label, xPos, ly(y)+tH+ls(10));
@@ -955,84 +1294,174 @@ function drawHdgTape(){
   // 航向數字框
   ctx.fillStyle='#000';
   ctx.fillRect(CX-ls(22), ly(y+h)-ly(18), ls(44), ly(16));
-  ctx.strokeStyle=C.cyan; ctx.lineWidth=ls(1);
+  ctx.strokeStyle=C.tealFrame; ctx.lineWidth=ls(1);
   ctx.strokeRect(CX-ls(22), ly(y+h)-ly(18), ls(44), ly(16));
-  ctx.fillStyle=C.cyan; ctx.font=avFont(12); ctx.textAlign='center';
+  ctx.fillStyle=C.tealTick; ctx.font=avFont(12); ctx.textAlign='center';
   ctx.fillText(String(Math.round(hdg)%360).padStart(3,'0')+'°', CX, ly(y+h)-ls(5));
 
-  ctx.restore();
-}
+  // 儀表框（青色邊框）
+  ctx.strokeStyle = C.tealFrame; ctx.lineWidth = ls(2);
+  ctx.strokeRect(lx(x)+ls(1), ly(y)+ls(1), lx(w)-ls(2), ly(h)-ls(2));
 
-// I-6. 羅盤玫瑰（小）
-function drawCompass(){
-  const {cx,cy,r} = COMPASS;
-  const hdg = STATE.heading;
-  ctx.save();
-  ctx.translate(lx(cx), ly(cy));
-  ctx.rotate(-hdg*Math.PI/180);
-
-  ctx.strokeStyle='#555'; ctx.lineWidth=ls(1);
-  ctx.beginPath(); ctx.arc(0,0,ls(r),0,Math.PI*2); ctx.stroke();
-
-  for(let d=0; d<360; d+=10){
-    const a=d*Math.PI/180;
-    const isCard=d%90===0, isMajor=d%30===0;
-    const len = isCard?ls(10):isMajor?ls(7):ls(4);
-    ctx.strokeStyle = isCard?C.white:isMajor?'#aaa':'#555';
-    ctx.lineWidth=ls(isCard?2:1);
-    ctx.beginPath();
-    ctx.moveTo(Math.sin(a)*ls(r), -Math.cos(a)*ls(r));
-    ctx.lineTo(Math.sin(a)*(ls(r)-len), -Math.cos(a)*(ls(r)-len));
-    ctx.stroke();
-    if(isCard){
-      ctx.fillStyle=C.white; ctx.font=avFont(9); ctx.textAlign='center';
-      const lbl=['N','E','S','W'][d/90];
-      ctx.fillText(lbl, Math.sin(a)*(ls(r)-ls(16)), -Math.cos(a)*(ls(r)-ls(16))+ls(3));
-    }
-  }
-
-  ctx.restore();
-
-  // 飛機中心（固定不旋轉）
-  ctx.save();
-  ctx.translate(lx(cx), ly(cy));
-  ctx.strokeStyle=C.white; ctx.lineWidth=ls(2);
-  ctx.beginPath();
-  ctx.moveTo(-ls(10),0); ctx.lineTo(-ls(3),0);
-  ctx.moveTo(ls(3),0);   ctx.lineTo(ls(10),0);
-  ctx.stroke();
-  ctx.fillStyle=C.white;
-  ctx.beginPath(); ctx.arc(0,0,ls(2.5),0,Math.PI*2); ctx.fill();
   ctx.restore();
 }
 
 // I-7. 導航資料疊加
 function drawNavOverlay(){
+  const ox = SPD_TAPE.x+SPD_TAPE.w+4, oy = FMA.y+FMA.h+4;
   ctx.fillStyle='rgba(0,0,0,0.65)';
-  ctx.fillRect(lx(AI.x), ly(AI.y), lx(100), ly(36));
+  ctx.fillRect(lx(ox), ly(oy), lx(100), ly(36));
   ctx.fillStyle='#00e676'; ctx.font=avFont(10); ctx.textAlign='left';
   const fixTxt = {none:'NO FIX', degraded:'DGPS', good:'GPS'}[STATE.gpsFixQuality];
-  ctx.fillText(fixTxt, lx(AI.x+4), ly(AI.y+14));
+  ctx.fillText(fixTxt, lx(ox+4), ly(oy+14));
   ctx.fillStyle='#aaa';
-  ctx.fillText(`ACC ±${STATE.accuracy!=null?Math.round(STATE.accuracy):'--'}m`, lx(AI.x+4), ly(AI.y+28));
+  ctx.fillText(`ACC ±${STATE.accuracy!=null?Math.round(STATE.accuracy):'--'}m`, lx(ox+4), ly(oy+28));
 }
 
 // I-8. 外框裝飾
 function drawBezel(){
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   // 分隔線
   ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=ls(1.5);
   // 空速帶右邊界
-  ctx.beginPath(); ctx.moveTo(lx(SPD_TAPE.x+SPD_TAPE.w),ly(0)); ctx.lineTo(lx(SPD_TAPE.x+SPD_TAPE.w),ly(LH)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(lx(SPD_TAPE.x+SPD_TAPE.w),ly(SPD_TAPE.y)); ctx.lineTo(lx(SPD_TAPE.x+SPD_TAPE.w),ly(SPD_TAPE.y+SPD_TAPE.h)); ctx.stroke();
   // 高度帶左邊界
-  ctx.beginPath(); ctx.moveTo(lx(ALT_TAPE.x),ly(0)); ctx.lineTo(lx(ALT_TAPE.x),ly(LH)); ctx.stroke();
-  // 頂部橫帶
-  ctx.fillStyle='#0a0a0a';
-  ctx.fillRect(0,0, canvas.width, ly(30));
-  // 標題文字
-  ctx.fillStyle='#666'; ctx.font=avFont(10); ctx.textAlign='left';
-  ctx.fillText('PFD', lx(6), ly(20));
-  ctx.textAlign='right';
-  ctx.fillText(STATE.simMode?'SIM MODE':'LIVE', lx(LW-6), ly(20));
+  ctx.beginPath(); ctx.moveTo(lx(ALT_TAPE.x),ly(ALT_TAPE.y)); ctx.lineTo(lx(ALT_TAPE.x),ly(ALT_TAPE.y+ALT_TAPE.h)); ctx.stroke();
+}
+
+// I-9. FMA（飛行模式顯示，對應目前 GPS/垂直速度/航線等現有資料）
+function drawFma(){
+  const {x,y,w,h} = FMA;
+  ctx.save();
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(lx(x), ly(y), lx(w), ly(h));
+  const colW = w/3;
+  ctx.strokeStyle = '#333'; ctx.lineWidth = ls(1);
+  for(let i=1;i<3;i++){
+    ctx.beginPath();
+    ctx.moveTo(lx(x+colW*i), ly(y));
+    ctx.lineTo(lx(x+colW*i), ly(y+h));
+    ctx.stroke();
+  }
+
+  ctx.font = avFont(13);
+  ctx.textAlign = 'center';
+  const midY = ly(y+h/2) + ls(5);
+
+  // 垂直模式：依目前爬升率判斷
+  let vMode = 'ALT';
+  if(STATE.vsi > 100) vMode = 'CLB';
+  else if(STATE.vsi < -100) vMode = 'DES';
+  ctx.fillStyle = C.green;
+  ctx.fillText(vMode, lx(x+colW*0.5), midY);
+
+  // 側向模式：有設定航點就當作 NAV，否則 HDG
+  const hasPlan = FPL.waypoints.length > 0;
+  ctx.fillStyle = C.green;
+  ctx.fillText(hasPlan ? 'NAV' : 'HDG', lx(x+colW*1.5), midY);
+
+  // 訊號狀態
+  let statusTxt = 'NO GPS', statusColor = C.red;
+  if(STATE.simMode){ statusTxt = 'SIM'; statusColor = C.amber; }
+  else if(STATE.gpsFixQuality === 'good'){ statusTxt = 'GPS'; statusColor = C.green; }
+  else if(STATE.gpsFixQuality === 'degraded'){ statusTxt = 'DGPS'; statusColor = C.amber; }
+  ctx.fillStyle = statusColor;
+  ctx.fillText(statusTxt, lx(x+colW*2.5), midY);
+
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════
+// J. EWD（引擎/警告顯示，精簡版：GPS 車速 + 2000cc 車輛概略油耗）
+// ═══════════════════════════════════════════════
+function drawEwd(){
+  const W = ewdCanvas.width, H = ewdCanvas.height;
+  const sx = W/EWD_LW, sy = H/EWD_LH;
+  const s = Math.min(sx,sy);
+  const ex = v=>v*sx, ey=v=>v*sy, es=v=>v*s;
+
+  ewdCtx.clearRect(0,0,W,H);
+  ewdCtx.fillStyle = '#03120f';
+  ewdCtx.fillRect(0,0,W,H);
+
+  ewdCtx.textAlign='left';
+  ewdCtx.fillStyle = '#5fffe0';
+  ewdCtx.font = `${es(13)}px 'Share Tech Mono',monospace`;
+  ewdCtx.fillText('E/WD', ex(14), ey(24));
+  ewdCtx.textAlign='right';
+  ewdCtx.fillStyle = '#5a6e6a';
+  ewdCtx.fillText('2.0L EST', ex(EWD_LW-14), ey(24));
+
+  drawEwdDial(ex,ey,es, 210, 175, 100, 'SPD', STATE.airspeedKts*1.852, 0, 180, 'KM/H', v=>Math.round(v));
+  drawEwdDial(ex,ey,es, 590, 175, 100, 'FUEL FLOW', STATE.fuelFlowL100, 0, 20, 'L/100KM', v=>v.toFixed(1));
+
+  ewdCtx.textAlign='center';
+  ewdCtx.fillStyle = '#00e676';
+  ewdCtx.font = `${es(16)}px 'Share Tech Mono',monospace`;
+  ewdCtx.fillText(`AVG ${STATE.avgL100.toFixed(1)} L/100KM`, ex(EWD_LW/2), ey(305));
+  ewdCtx.fillStyle = '#7a9a95';
+  ewdCtx.font = `${es(11)}px 'Share Tech Mono',monospace`;
+  ewdCtx.fillText(`TRIP ${STATE.tripDistKm.toFixed(1)} KM  ·  ${t('已耗油','FUEL USED')} ${STATE.tripFuelL.toFixed(2)} L`, ex(EWD_LW/2), ey(328));
+
+  // MEMO 狀態框
+  const memoY = 350, memoH = EWD_LH-memoY-14;
+  ewdCtx.strokeStyle = '#264d47'; ewdCtx.lineWidth = es(1);
+  ewdCtx.strokeRect(ex(14), ey(memoY), ex(EWD_LW-28), ey(memoH));
+  ewdCtx.textAlign='left';
+  ewdCtx.font = `${es(11)}px 'Share Tech Mono',monospace`;
+  const fixTxt = {none:'NO FIX', degraded:'DGPS', good:'GPS OK'}[STATE.gpsFixQuality];
+  ewdCtx.fillStyle = STATE.gpsFixQuality==='good' ? '#00e676' : '#ffb300';
+  ewdCtx.fillText(fixTxt, ex(28), ey(memoY+memoH/2-4));
+  ewdCtx.fillStyle = STATE.simMode ? '#ffb300' : '#3a5a55';
+  ewdCtx.fillText(STATE.simMode ? 'SIM MODE' : 'LIVE DATA', ex(28), ey(memoY+memoH/2+16));
+  ewdCtx.fillStyle = '#5a6e6a';
+  ewdCtx.font = `${es(9.5)}px 'Share Tech Mono',monospace`;
+  ewdCtx.textAlign='right';
+  ewdCtx.fillText(t('油耗為概略估算，非實際車輛數據','Fuel estimate is approximate, not actual vehicle data'), ex(EWD_LW-28), ey(memoY+memoH-10));
+}
+
+function drawEwdDial(ex,ey,es, cx,cy,r, label, value, vMin, vMax, unit, fmt){
+  const gx = ex(cx), gy = ey(cy), gr = es(r);
+  const a0 = -Math.PI*1.25, a1 = Math.PI*0.25; // 270° 弧，底部留缺口
+  const ratio = clamp((value-vMin)/(vMax-vMin), 0, 1);
+  const ang = a0 + ratio*(a1-a0);
+
+  ewdCtx.save();
+  ewdCtx.strokeStyle = '#264d47'; ewdCtx.lineWidth = es(7);
+  ewdCtx.beginPath(); ewdCtx.arc(gx,gy,gr,a0,a1); ewdCtx.stroke();
+
+  ewdCtx.strokeStyle = '#3a5a55'; ewdCtx.lineWidth = es(1.2);
+  for(let i=0;i<=10;i++){
+    const tAng = a0 + (i/10)*(a1-a0);
+    const inner = gr-es(10), outer = gr;
+    ewdCtx.beginPath();
+    ewdCtx.moveTo(gx+Math.cos(tAng)*inner, gy+Math.sin(tAng)*inner);
+    ewdCtx.lineTo(gx+Math.cos(tAng)*outer, gy+Math.sin(tAng)*outer);
+    ewdCtx.stroke();
+  }
+
+  // 指針
+  ewdCtx.strokeStyle = '#00e676'; ewdCtx.lineWidth = es(3);
+  ewdCtx.beginPath();
+  ewdCtx.moveTo(gx, gy);
+  ewdCtx.lineTo(gx+Math.cos(ang)*gr*0.82, gy+Math.sin(ang)*gr*0.82);
+  ewdCtx.stroke();
+  ewdCtx.fillStyle = '#00e676';
+  ewdCtx.beginPath(); ewdCtx.arc(gx,gy,es(4),0,Math.PI*2); ewdCtx.fill();
+
+  // 數值 / 單位 / 標籤
+  ewdCtx.textAlign = 'center';
+  ewdCtx.fillStyle = '#e8fffa';
+  ewdCtx.font = `${es(20)}px 'Share Tech Mono',monospace`;
+  ewdCtx.fillText(fmt(value), gx, gy+es(34));
+  ewdCtx.fillStyle = '#5fffe0';
+  ewdCtx.font = `${es(10)}px 'Share Tech Mono',monospace`;
+  ewdCtx.fillText(unit, gx, gy+es(50));
+  ewdCtx.fillStyle = '#7a9a95';
+  ewdCtx.fillText(label, gx, gy-gr-es(10));
+
+  ewdCtx.restore();
 }
 
 // ═══════════════════════════════════════════════
@@ -1041,20 +1470,23 @@ function drawBezel(){
 function renderLoop(ts){
   if(STATE.simMode) updateSimulation(ts);
   STATE.lastFrameTs = ts;
+  updateCarFuelModel(ts);
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
 
   drawBezel();
+  drawFma();
   drawAI();
   drawSpeedTape();
   drawAltTape();
-  drawVSI();
+  drawVsiBar();
   drawHdgTape();
-  drawCompass();
   if(STATE.gpsFixQuality !== 'none' || STATE.simMode) drawNavOverlay();
 
   ctx.restore();
+
+  if(ewdCtx) drawEwd();
 
   if(STATE.simMode) updateMap();
 
@@ -1076,6 +1508,42 @@ function lerpAngle(a,b,t){
   let d = ((b-a)+540)%360-180;
   return (a+d*t+360)%360;
 }
+function haversineNm(lat1,lon1,lat2,lon2){
+  const R = 3440.065; // 地球半徑（海浬）
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function bearingDeg(lat1,lon1,lat2,lon2){
+  const φ1 = lat1*Math.PI/180, φ2 = lat2*Math.PI/180;
+  const λ1 = lon1*Math.PI/180, λ2 = lon2*Math.PI/180;
+  const y = Math.sin(λ2-λ1)*Math.cos(φ2);
+  const x = Math.cos(φ1)*Math.sin(φ2) - Math.sin(φ1)*Math.cos(φ2)*Math.cos(λ2-λ1);
+  return (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+}
+
+// 2000cc 汽油車概略油耗曲線（U 型：低速怠速耗油多、~85km/h 最省、高速風阻增加）
+// 僅為粗略模擬估算，非實際車輛油耗數據
+function carFuelEstimate(kmh){
+  if(kmh < 5) return { l100:0, lph:1.0 }; // 怠速估算 1.0 L/hr
+  const l100 = 6.5 + 0.0009*Math.pow(kmh-85, 2);
+  const lph = l100/100*kmh;
+  return { l100, lph };
+}
+function updateCarFuelModel(ts){
+  if(STATE._fuelLastTs==null){ STATE._fuelLastTs = ts; return; }
+  const dt = Math.min((ts - STATE._fuelLastTs)/1000, 0.5);
+  STATE._fuelLastTs = ts;
+  const kmh = STATE.airspeedKts * 1.852;
+  const { l100, lph } = carFuelEstimate(kmh);
+  STATE.fuelFlowLph = lph;
+  STATE.fuelFlowL100 = l100;
+  const dtH = dt/3600;
+  STATE.tripDistKm += kmh*dtH;
+  STATE.tripFuelL += lph*dtH;
+  STATE.avgL100 = STATE.tripDistKm > 0.05 ? (STATE.tripFuelL/STATE.tripDistKm*100) : l100;
+}
 
 // ═══════════════════════════════════════════════
 // WX. 氣象雷達系統
@@ -1092,13 +1560,14 @@ const WX_STATE = {
   range:320, tilt:0.0, gain:'CAL',
   ctrlOpen:false, alertBlink:false,
   wxMode:'WX',
-  northUp:false,   // false=航向朝上, true=北朝上
+  northUp:true,    // false=航向朝上, true=北朝上
 };
 let wxCanvas, wxCtx, wxAnimId;
 
 // 頁簽切換
+// 右側面板頁簽：NAV / WX RADAR
 function switchMfdTab(tab){
-  document.querySelectorAll('.mfd-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('#mfd-tab-bar .mfd-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   document.getElementById('mfd-view-nav').style.display = tab==='nav' ? 'block' : 'none';
   document.getElementById('mfd-view-wx').style.display  = tab==='wx'  ? 'block' : 'none';
   if(tab==='wx'){
@@ -1106,8 +1575,19 @@ function switchMfdTab(tab){
     startWxLoop();
   } else {
     stopWxLoop();
+  }
+  if(tab==='nav'){
     MAP.instance.invalidateSize();
   }
+}
+
+// 左側面板頁簽：MCDU / PFD
+function switchPfdPanelTab(tab){
+  document.querySelectorAll('#pfd-tab-bar .mfd-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.getElementById('mfd-view-mcdu').style.display = tab==='mcdu' ? 'flex' : 'none';
+  document.getElementById('mfd-view-pfd').style.display  = tab==='pfd'  ? 'flex' : 'none';
+  if(tab==='mcdu') fitMcduToPanel();
+  if(tab==='pfd'){ resizeCanvas(); resizeEwdCanvas(); }
 }
 
 // 初始化 WX 地圖（僅第一次）
@@ -1163,16 +1643,18 @@ async function loadRadarFrames(){
     const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
     const data = await res.json();
 
-    // 降水雷達
-    WXMAP.timestamps = (data.radar.past || []).map(f=>f.time);
+    // 降水雷達（RainViewer 現在回傳的是不透明的 path 代碼，不能再用 time 自組網址）
+    WXMAP.timestamps = data.radar.past || [];
     if(WXMAP.timestamps.length > 0){
       addRadarLayer(WXMAP.timestamps[WXMAP.timestamps.length-1]);
     }
 
-    // 紅外線衛星雲圖（不管有無降水都顯示雲層）
-    WXMAP.satTimestamps = (data.satellite?.infrared || []).map(f=>f.time);
+    // 紅外線衛星雲圖（不管有無降水都顯示雲層；RainViewer 偶爾會暫時沒有衛星圖資料）
+    WXMAP.satTimestamps = data.satellite?.infrared || [];
     if(WXMAP.satTimestamps.length > 0){
       addSatLayer(WXMAP.satTimestamps[WXMAP.satTimestamps.length-1]);
+    } else {
+      setWxSatStatus('NO SAT DATA');
     }
 
     // 每 5 分鐘刷新
@@ -1180,15 +1662,21 @@ async function loadRadarFrames(){
       try{
         const r2 = await fetch('https://api.rainviewer.com/public/weather-maps.json');
         const d2 = await r2.json();
-        const latestR = (d2.radar.past||[]).map(f=>f.time).pop();
-        if(latestR && latestR !== WXMAP.timestamps[WXMAP.timestamps.length-1]){
+        const framesR = d2.radar.past || [];
+        const latestR = framesR[framesR.length-1];
+        const curR = WXMAP.timestamps[WXMAP.timestamps.length-1];
+        if(latestR && (!curR || latestR.time !== curR.time)){
           WXMAP.timestamps.push(latestR);
           addRadarLayer(latestR);
         }
-        const latestS = (d2.satellite?.infrared||[]).map(f=>f.time).pop();
-        if(latestS && latestS !== WXMAP.satTimestamps[WXMAP.satTimestamps.length-1]){
+        const framesS = d2.satellite?.infrared || [];
+        const latestS = framesS[framesS.length-1];
+        const curS = WXMAP.satTimestamps[WXMAP.satTimestamps.length-1];
+        if(latestS && (!curS || latestS.time !== curS.time)){
           WXMAP.satTimestamps.push(latestS);
           addSatLayer(latestS);
+        } else if(framesS.length === 0){
+          setWxSatStatus('NO SAT DATA');
         }
       }catch(e){}
     }, 300000);
@@ -1197,11 +1685,16 @@ async function loadRadarFrames(){
   }
 }
 
-function addSatLayer(ts){
+function setWxSatStatus(msg){
+  const el = document.getElementById('wx-sat-status');
+  if(el) el.textContent = msg;
+}
+
+function addSatLayer(frame){
   if(WXMAP.satLayer) WXMAP.instance.removeLayer(WXMAP.satLayer);
   // 紅外線衛星：雲頂越冷（越高）越亮白，放在 satPane 無濾鏡
   WXMAP.satLayer = L.tileLayer(
-    `https://tilecache.rainviewer.com/v2/satellite/infrared/${ts}/512/{z}/{x}/{y}/0/0_0.png`,
+    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/0/0_0.png`,
     {
       opacity: 0.75,
       tileSize: 512,
@@ -1210,13 +1703,14 @@ function addSatLayer(ts){
       pane: 'satPane',
     }
   ).addTo(WXMAP.instance);
+  setWxSatStatus('');
 }
 
-function addRadarLayer(ts){
+function addRadarLayer(frame){
   if(WXMAP.radarLayer) WXMAP.instance.removeLayer(WXMAP.radarLayer);
   // 放在 radarPane（獨立面板，無濾鏡），保留原始降水色
   WXMAP.radarLayer = L.tileLayer(
-    `https://tilecache.rainviewer.com/v2/radar/${ts}/512/{z}/{x}/{y}/4/1_1.png`,
+    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/4/1_1.png`,
     {
       opacity: 0.92,
       tileSize: 512,
@@ -1227,7 +1721,7 @@ function addRadarLayer(ts){
   ).addTo(WXMAP.instance);
 
   // 更新時間戳顯示
-  const d = new Date(ts * 1000);
+  const d = new Date(frame.time * 1000);
   const hh = d.getHours().toString().padStart(2,'0');
   const mm = d.getMinutes().toString().padStart(2,'0');
   const el = document.getElementById('wx-radar-time');
@@ -1444,7 +1938,7 @@ function initWxControls(){
   document.getElementById('wxb-vert').addEventListener('click',()=>{
     document.querySelectorAll('.wx-btn').forEach(b=>b.classList.remove('active'));
     document.getElementById('wxb-vert').classList.add('active');
-    alert('VERTICAL SCAN：此功能需要連接外部天氣雷達硬體。');
+    alert(t('VERTICAL SCAN：此功能需要連接外部天氣雷達硬體。','VERTICAL SCAN: this feature requires external weather radar hardware.'));
   });
 
   // ALERTS：閃爍切換
@@ -1465,18 +1959,381 @@ function updateWxInfo(){
 }
 
 // ═══════════════════════════════════════════════
+// M. MCDU 飛行計畫系統
+// ═══════════════════════════════════════════════
+// M-1. 資料模型
+const FPL = {
+  waypoints: [],   // [{id, name, lat, lon, alt}]
+  activeIndex: 0,
+};
+const PERF = {
+  cruiseAlt: 10000,   // ft
+  cruiseSpd: 250,     // kt
+  zfw: 3000,          // lbs，空機重
+  fuel: 800,          // lbs
+};
+const ASSUMED_FUEL_FLOW = 500; // lbs/hr，僅為示意用固定常數
+
+// M-2. localStorage 持久化
+function saveFplToStorage(){
+  try{ localStorage.setItem('g1000_fpl_v1', JSON.stringify(FPL)); }catch(e){ console.warn('FPL 儲存失敗', e); }
+}
+function loadFplFromStorage(){
+  try{
+    const raw = localStorage.getItem('g1000_fpl_v1');
+    if(!raw) return;
+    const parsed = JSON.parse(raw);
+    if(parsed && Array.isArray(parsed.waypoints)){
+      FPL.waypoints = parsed.waypoints;
+      FPL.activeIndex = Number.isInteger(parsed.activeIndex) ? parsed.activeIndex : 0;
+    }
+  }catch(e){ console.warn('FPL 讀取失敗', e); }
+}
+function savePerfToStorage(){
+  try{ localStorage.setItem('g1000_perf_v1', JSON.stringify(PERF)); }catch(e){ console.warn('PERF 儲存失敗', e); }
+}
+function loadPerfFromStorage(){
+  try{
+    const raw = localStorage.getItem('g1000_perf_v1');
+    if(!raw) return;
+    const parsed = JSON.parse(raw);
+    if(parsed) Object.assign(PERF, parsed);
+  }catch(e){ console.warn('PERF 讀取失敗', e); }
+}
+
+// M-3. 飛行計畫 (FPL) 資料操作（透過 MCDU 暫存列 + LSK 觸控輸入）
+function parseWaypointEntry(str){
+  const parts = str.split('/');
+  if(parts.length < 3) return null;
+  const name = (parts[0]||'').trim().toUpperCase();
+  const lat = parseFloat(parts[1]);
+  const lon = parseFloat(parts[2]);
+  if(!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+  if(!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+  let alt = null;
+  if(parts[3] !== undefined && parts[3] !== ''){
+    alt = parseFloat(parts[3]);
+    if(!Number.isFinite(alt)) return null;
+  }
+  return { name, lat, lon, alt };
+}
+function updateFplOnMap(){
+  if(!MAP.instance) return;
+  MAP.fplRoute.setLatLngs(FPL.waypoints.map(w=>[w.lat, w.lon]));
+
+  MAP.fplMarkers.forEach(m=>MAP.instance.removeLayer(m));
+  MAP.fplMarkers = FPL.waypoints.map(w=>{
+    const marker = L.circleMarker([w.lat, w.lon], {
+      radius:5, color:'#ff00ff', weight:2, fillColor:'#ff00ff', fillOpacity:0.6,
+    }).addTo(MAP.instance);
+    marker.bindTooltip(w.name, { permanent:true, direction:'top', className:'fpl-wpt-label' });
+    return marker;
+  });
+
+  if(FPL.waypoints.length && STATE.lat != null){
+    const aw = FPL.waypoints[FPL.activeIndex];
+    if(aw) MAP.fplActiveLeg.setLatLngs([[STATE.lat, STATE.lon], [aw.lat, aw.lon]]);
+    else MAP.fplActiveLeg.setLatLngs([]);
+  } else {
+    MAP.fplActiveLeg.setLatLngs([]);
+  }
+}
+
+// M-4. MCDU 螢幕狀態機（暫存列 + LSK，比照真實 CDU 操作邏輯）
+const MCDU = {
+  page: 'fpl',        // 'fpl' | 'perf'
+  scratchpad: '',
+  scratchError: false,
+  fplScroll: 0,        // FPL 頁面目前捲動起始索引（每頁 5 筆）
+  brightness: 1,
+};
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function mcduSetTitle(l, r){
+  document.getElementById('mcdu-scr-title-l').textContent = l;
+  document.getElementById('mcdu-scr-title-r').textContent = r;
+}
+function mcduSetError(msg){
+  MCDU.scratchpad = msg;
+  MCDU.scratchError = true;
+  renderMcduScreen();
+}
+function mcduCharPress(ch){
+  if(MCDU.scratchError){ MCDU.scratchpad=''; MCDU.scratchError=false; }
+  if(MCDU.scratchpad.length >= 22) return;
+  MCDU.scratchpad += ch;
+  renderMcduScreen();
+}
+function mcduClr(){
+  if(MCDU.scratchError){ MCDU.scratchpad=''; MCDU.scratchError=false; }
+  else MCDU.scratchpad = MCDU.scratchpad.slice(0,-1);
+  renderMcduScreen();
+}
+function mcduPlusMinus(){
+  if(MCDU.scratchError){ MCDU.scratchpad=''; MCDU.scratchError=false; }
+  MCDU.scratchpad = MCDU.scratchpad.startsWith('-') ? MCDU.scratchpad.slice(1) : '-'+MCDU.scratchpad;
+  renderMcduScreen();
+}
+function mcduBrightness(delta){
+  MCDU.brightness = clamp((MCDU.brightness||1)+delta, 0.35, 1.15);
+  document.getElementById('mcdu-screen').style.filter = `brightness(${MCDU.brightness})`;
+}
+function mcduFnPress(name){
+  if(name==='F-PLN'){ MCDU.page='fpl'; MCDU.scratchpad=''; MCDU.scratchError=false; renderMcduScreen(); return; }
+  if(name==='PERF' || name==='INIT'){ MCDU.page='perf'; MCDU.scratchpad=''; MCDU.scratchError=false; renderMcduScreen(); return; }
+  if(name==='MCDU MENU'){
+    if(confirm(t('清除整個飛行計畫？','Clear the entire flight plan?'))){
+      FPL.waypoints = []; FPL.activeIndex = 0; MCDU.fplScroll = 0;
+      saveFplToStorage(); updateFplOnMap(); renderMcduScreen();
+    }
+    return;
+  }
+  mcduSetError('NOT AVAIL');
+}
+function mcduArrow(dir){
+  if(dir==='left' || dir==='right'){
+    MCDU.page = MCDU.page==='fpl' ? 'perf' : 'fpl';
+    MCDU.scratchpad=''; MCDU.scratchError=false;
+    renderMcduScreen();
+    return;
+  }
+  if(MCDU.page==='fpl'){
+    const totalRows = FPL.waypoints.length + 1;
+    const maxScroll = Math.max(0, Math.ceil(totalRows/5)-1)*5;
+    if(dir==='up') MCDU.fplScroll = Math.max(0, MCDU.fplScroll-5);
+    if(dir==='down') MCDU.fplScroll = Math.min(maxScroll, MCDU.fplScroll+5);
+    renderMcduScreen();
+  }
+}
+// LSK：暫存列有內容 → 寫入該行；暫存列空 → 把該行內容拉回暫存列編輯
+function mcduLskPress(side, i){
+  if(MCDU.page==='fpl'){
+    const idx = MCDU.fplScroll + i;
+    if(side==='L'){
+      if(MCDU.scratchpad.trim()===''){
+        const w = FPL.waypoints[idx];
+        if(w) MCDU.scratchpad = `${w.name}/${w.lat.toFixed(4)}/${w.lon.toFixed(4)}${w.alt!=null?'/'+Math.round(w.alt):''}`;
+        renderMcduScreen();
+        return;
+      }
+      const parsed = parseWaypointEntry(MCDU.scratchpad);
+      if(!parsed){ mcduSetError('FORMAT ERROR'); return; }
+      if(!parsed.name) parsed.name = 'WP'+(idx+1);
+      if(FPL.waypoints[idx]){
+        FPL.waypoints[idx] = { ...FPL.waypoints[idx], ...parsed };
+      } else if(idx === FPL.waypoints.length){
+        FPL.waypoints.push({ id: Date.now(), ...parsed });
+      } else {
+        mcduSetError('INVALID LINE'); return;
+      }
+      MCDU.scratchpad = '';
+      saveFplToStorage(); renderMcduScreen(); updateFplOnMap();
+    } else {
+      const w = FPL.waypoints[idx];
+      if(!w) return;
+      if(MCDU.scratchpad.trim().toUpperCase()==='DELETE'){
+        FPL.waypoints.splice(idx,1);
+        if(FPL.activeIndex >= FPL.waypoints.length) FPL.activeIndex = Math.max(0, FPL.waypoints.length-1);
+        MCDU.scratchpad = '';
+      } else {
+        FPL.activeIndex = idx;
+      }
+      saveFplToStorage(); renderMcduScreen(); updateFplOnMap();
+    }
+  } else if(MCDU.page==='perf'){
+    const fields = ['cruiseAlt','cruiseSpd','zfw','fuel'];
+    if(side==='L' && i < fields.length){
+      const key = fields[i];
+      if(MCDU.scratchpad.trim()===''){
+        MCDU.scratchpad = String(PERF[key]);
+        renderMcduScreen();
+        return;
+      }
+      const val = parseFloat(MCDU.scratchpad);
+      if(!Number.isFinite(val)){ mcduSetError('FORMAT ERROR'); return; }
+      PERF[key] = val;
+      MCDU.scratchpad = '';
+      savePerfToStorage(); renderMcduScreen();
+    }
+  }
+}
+// M-5. 螢幕渲染
+function renderMcduScreen(){
+  const linesEl = document.getElementById('mcdu-scr-lines');
+  let rows = [];
+  if(MCDU.page==='fpl'){
+    const totalRows = FPL.waypoints.length + 1;
+    const maxScroll = Math.max(0, Math.ceil(totalRows/5)-1)*5;
+    if(MCDU.fplScroll > maxScroll) MCDU.fplScroll = maxScroll;
+    let total = 0;
+    for(let i=1;i<FPL.waypoints.length;i++){
+      const a = FPL.waypoints[i-1], b = FPL.waypoints[i];
+      total += haversineNm(a.lat,a.lon,b.lat,b.lon);
+    }
+    mcduSetTitle('FLIGHT PLAN', `${FPL.waypoints.length}WPT ${total.toFixed(0)}NM`);
+    for(let i=0;i<5;i++){
+      const idx = MCDU.fplScroll + i;
+      const w = FPL.waypoints[idx];
+      if(w){
+        let legStr = '----';
+        if(idx>0){
+          const prev = FPL.waypoints[idx-1];
+          const dist = haversineNm(prev.lat, prev.lon, w.lat, w.lon);
+          const brg = bearingDeg(prev.lat, prev.lon, w.lat, w.lon);
+          legStr = `${dist.toFixed(0)}NM/${String(Math.round(brg)).padStart(3,'0')}°`;
+        }
+        rows.push({ l:`${idx+1} ${w.name.padEnd(8)}`, r:legStr, active: idx===FPL.activeIndex });
+      } else if(idx === FPL.waypoints.length){
+        rows.push({ l:'[ ]---------', r:'ADD', dim:true });
+      } else {
+        rows.push({ l:'', r:'' });
+      }
+    }
+  } else {
+    mcduSetTitle('PERF INIT', '1/1');
+    const gw = PERF.zfw + PERF.fuel;
+    const endurance = PERF.fuel / ASSUMED_FUEL_FLOW;
+    const range = PERF.cruiseSpd * endurance;
+    rows = [
+      { l:`CRZ ALT  ${Math.round(PERF.cruiseAlt)}FT`, r:'' },
+      { l:`CRZ SPD  ${Math.round(PERF.cruiseSpd)}KT`, r:'' },
+      { l:`ZFW      ${Math.round(PERF.zfw)}LBS`, r:`GW ${Math.round(gw)}` },
+      { l:`FUEL     ${Math.round(PERF.fuel)}LBS`, r:`END ${endurance.toFixed(1)}H` },
+      { l:'', r:`RNG ${Math.round(range)}NM` },
+    ];
+    savePerfToStorage();
+  }
+  linesEl.innerHTML = rows.map(r=>`<div class="mcdu-scr-row${r.active?' active':''}${r.dim?' dim':''}">
+    <span class="mcdu-scr-l">${escHtml(r.l||'')}</span>
+    <span class="mcdu-scr-r">${escHtml(r.r||'')}</span>
+  </div>`).join('');
+
+  const scEl = document.getElementById('mcdu-scr-scratch');
+  scEl.textContent = MCDU.scratchpad || ' ';
+  scEl.classList.toggle('err', MCDU.scratchError);
+}
+
+// M-6. 觸控鍵盤初始化
+function initMcdu(){
+  const lWrap = document.getElementById('mcdu-lsk-l');
+  const rWrap = document.getElementById('mcdu-lsk-r');
+  for(let i=0;i<5;i++){
+    const bl = document.createElement('button');
+    bl.className = 'mcdu-lsk';
+    bl.addEventListener('click', ()=>mcduLskPress('L', i));
+    lWrap.appendChild(bl);
+    const br = document.createElement('button');
+    br.className = 'mcdu-lsk';
+    br.addEventListener('click', ()=>mcduLskPress('R', i));
+    rWrap.appendChild(br);
+  }
+
+  const alphaWrap = document.getElementById('mcdu-alphapad');
+  const alphaKeys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['/','SP','OVFY','CLR']);
+  alphaKeys.forEach(k=>{
+    const b = document.createElement('button');
+    b.className = 'mcdu-key' + (k==='CLR' ? ' clr' : '');
+    b.textContent = k;
+    b.addEventListener('click', ()=>{
+      if(k==='CLR') mcduClr();
+      else if(k==='SP') mcduCharPress(' ');
+      else if(k==='OVFY') mcduSetError('OVFY N/A');
+      else mcduCharPress(k);
+    });
+    alphaWrap.appendChild(b);
+  });
+
+  document.querySelectorAll('#mcdu-numpad [data-ch]').forEach(b=>{
+    b.addEventListener('click', ()=>mcduCharPress(b.dataset.ch));
+  });
+  document.getElementById('mcdu-pm').addEventListener('click', mcduPlusMinus);
+
+  document.querySelectorAll('.mcdu-key[data-fn]').forEach(b=>{
+    b.addEventListener('click', ()=>mcduFnPress(b.dataset.fn));
+  });
+  document.querySelectorAll('#mcdu-dpad [data-arrow], #mcdu-navrow [data-arrow]').forEach(b=>{
+    b.addEventListener('click', ()=>mcduArrow(b.dataset.arrow));
+  });
+
+  document.getElementById('mcdu-brt').addEventListener('click', ()=>mcduBrightness(0.1));
+  document.getElementById('mcdu-dim').addEventListener('click', ()=>mcduBrightness(-0.1));
+
+  renderMcduScreen();
+  window.addEventListener('resize', fitMcduToPanel);
+  fitMcduToPanel();
+}
+// 依面板可用寬高等比例縮放整台 MCDU（含觸控鍵），避免超出畫面或留白過多
+function fitMcduToPanel(){
+  const wrap = document.getElementById('mfd-view-mcdu');
+  const unit = document.getElementById('mcdu-unit');
+  if(!wrap || !unit || wrap.style.display === 'none') return;
+  unit.style.transform = 'translate(-50%,-50%) scale(1)';
+  const availW = wrap.clientWidth - 12;
+  const availH = wrap.clientHeight - 12;
+  const natW = unit.offsetWidth;
+  const natH = unit.offsetHeight;
+  if(!natW || !natH) return;
+  const scale = Math.max(0.3, Math.min(availW/natW, availH/natH, 1.8));
+  unit.style.transform = `translate(-50%,-50%) scale(${scale})`;
+}
+
+// ═══════════════════════════════════════════════
 // L. 啟動
 // ═══════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded',()=>{
   setupCanvas();
+  setupEwdCanvas();
   initMap();
   initSensors();
   requestAnimationFrame(renderLoop);
-  // MFD 頁簽按鈕
-  document.querySelectorAll('.mfd-tab').forEach(b=>{
+
+  // MCDU 飛行計畫 / PERF INIT
+  loadFplFromStorage();
+  loadPerfFromStorage();
+  updateFplOnMap();
+  initMcdu();
+
+  // 頁簽按鈕：右側 NAV/WX RADAR、左側 MCDU/PFD
+  document.querySelectorAll('#mfd-tab-bar .mfd-tab').forEach(b=>{
     b.addEventListener('click',()=>switchMfdTab(b.dataset.tab));
   });
+  document.querySelectorAll('#pfd-tab-bar .mfd-tab').forEach(b=>{
+    b.addEventListener('click',()=>switchPfdPanelTab(b.dataset.tab));
+  });
+
+  initNightMode();
+  initAboutModal();
 });
+
+function initAboutModal(){
+  const modal = document.getElementById('about-modal');
+  document.getElementById('about-toggle').addEventListener('click', ()=>{
+    modal.style.display = 'flex';
+  });
+  document.getElementById('about-close').addEventListener('click', ()=>{
+    modal.style.display = 'none';
+  });
+  modal.addEventListener('click', (e)=>{
+    if(e.target === modal) modal.style.display = 'none';
+  });
+}
+
+// 夜間紅光模式：切換 PFD／WX RADAR／NAV／MCDU 的暗紅色調
+function initNightMode(){
+  const btn = document.getElementById('night-toggle');
+  let saved = false;
+  try{ saved = localStorage.getItem('g1000_night_mode') === '1'; }catch(e){}
+  if(saved){
+    document.body.classList.add('night-mode');
+    btn.classList.add('active');
+  }
+  btn.addEventListener('click', ()=>{
+    const on = document.body.classList.toggle('night-mode');
+    btn.classList.toggle('active', on);
+    try{ localStorage.setItem('g1000_night_mode', on ? '1' : '0'); }catch(e){}
+  });
+}
 </script>
 </body>
 </html>
