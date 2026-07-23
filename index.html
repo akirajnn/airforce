@@ -25,12 +25,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--whi
   display:flex;align-items:center;padding:0 8px;gap:10px;
   font-size:11px;z-index:1000;
 }
-#night-toggle,#about-toggle{
+#night-toggle,#about-toggle,#fighter-link{
   background:#111;border:1px solid #444;color:#999;
   font-family:var(--font);font-size:10px;padding:2px 7px;
-  border-radius:3px;cursor:pointer;letter-spacing:0.5px;
+  border-radius:3px;cursor:pointer;letter-spacing:0.5px;text-decoration:none;
 }
-#night-toggle:hover,#about-toggle:hover{border-color:#666;color:#ddd}
+#night-toggle:hover,#about-toggle:hover,#fighter-link:hover{border-color:#666;color:#ddd}
 #night-toggle.active{background:#3a1010;border-color:#a03030;color:#ff7a7a}
 #about-modal{
   position:fixed;inset:0;background:rgba(0,0,0,0.85);
@@ -305,6 +305,7 @@ body.night-mode{
 <body>
 <div id="status-bar">
   <span>G1000</span>
+  <a id="fighter-link" href="fighter.html" title="Fighter version">🛩 FIGHTER</a>
   <button id="about-toggle" title="About">ℹ ABOUT</button>
   <button id="night-toggle" title="夜間紅光模式">🌙 NIGHT</button>
   <span class="gps-badge gps-none" id="gps-status">GPS: 無訊號</span>
@@ -497,6 +498,8 @@ document.documentElement.lang = LANG === 'zh' ? 'zh-TW' : 'en';
 
 // 靜態文字／提示文字套用語系（此 script 在相關 DOM 之後才執行，元素已存在）
 document.getElementById('night-toggle').title = t('夜間紅光模式', 'Night red-light mode');
+document.getElementById('fighter-link').title = t('切換到戰機版儀表板', 'Switch to fighter dashboard');
+document.getElementById('fighter-link').textContent = t('🛩 戰機版', '🛩 FIGHTER');
 document.getElementById('https-warn').textContent = t('⚠ 需要 HTTPS 才能使用感應器', '⚠ HTTPS required for sensor access');
 document.getElementById('orient-status').textContent = t('姿態: 等待中', 'ATT: WAITING');
 document.getElementById('mcdu-brt').title = t('亮度+', 'Brightness +');

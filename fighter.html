@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VIPER HUD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --g:#00ff66; --g-dim:#0a3a20; --g-mid:#00cc55;
+  --amber:#ffb300; --red:#ff3b30; --white:#e8e8e8;
+  --font:'Share Tech Mono',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--g);font-family:var(--font)}
+
+/* ── 狀態列 ─────────────────────── */
+#status-bar{
+  position:fixed;top:0;left:0;width:100%;height:22px;
+  background:#000;border-bottom:1px solid #0a3a20;
+  display:flex;align-items:center;padding:0 8px;gap:10px;
+  font-size:11px;z-index:1000;color:var(--g);
+}
+#callsign{color:var(--g);font-weight:bold;letter-spacing:1px}
+#civ-link,#about-toggle{
+  background:#0a0a0a;border:1px solid #1a4a2a;color:#6a9a7a;
+  font-family:var(--font);font-size:10px;padding:2px 7px;
+  border-radius:3px;cursor:pointer;letter-spacing:0.5px;text-decoration:none;
+}
+#civ-link:hover,#about-toggle:hover{border-color:#2a7a4a;color:var(--g)}
+.gps-badge{padding:2px 6px;border-radius:2px;font-size:10px;font-weight:bold}
+.gps-none{background:#ff3b30;color:#000}
+.gps-degraded{background:#ffb300;color:#000}
+.gps-good{background:#00ff66;color:#000}
+#sim-badge{background:#ffb300;color:#000;padding:2px 6px;border-radius:2px;font-size:10px;font-weight:bold;display:none}
+#https-warn{color:#ff3b30;font-size:10px;display:none}
+#orient-status{color:#4a6a5a;font-size:10px;margin-left:auto}
+
+/* ── 版面 ─────────────────────── */
+#app-root{display:flex;width:100vw;height:100vh;padding-top:22px;background:#000}
+#left-panel{
+  flex:0 0 55%;position:relative;background:#000;
+  border-right:2px solid #0a2a1a;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+#right-panel{
+  flex:0 0 45%;position:relative;background:#000;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+@media(max-width:900px){
+  #app-root{flex-direction:column}
+  #left-panel{flex:0 0 50%;border-right:none;border-bottom:2px solid #0a2a1a}
+  #right-panel{flex:0 0 50%}
+}
+
+/* ── 分頁列（左：HUD/UFC，右：TSD/RDR） ─────────────────────── */
+#left-tab-bar,#right-tab-bar{
+  height:26px;display:flex;align-items:center;flex-shrink:0;
+  background:#050505;border-bottom:1px solid #0a3a20;padding:0 6px;gap:3px;
+}
+.ftab{
+  padding:2px 12px;background:#0a0a0a;border:1px solid #1a3a2a;
+  color:#4a6a5a;font-family:var(--font);font-size:11px;cursor:pointer;
+  border-radius:2px;letter-spacing:1px;
+}
+.ftab:hover{color:#8ab89a;border-color:#2a5a3a}
+.ftab.active{background:#062a16;border-color:var(--g);color:var(--g)}
+
+/* ── HUD 頁 ─────────────────────── */
+#view-hud{flex:1;display:flex;flex-direction:column;min-height:0}
+#hud-upper{flex:3;position:relative;overflow:hidden;min-height:0}
+#eng-panel{flex:2;position:relative;overflow:hidden;min-height:0;border-top:1px solid #0a3a20;background:#000}
+canvas#hud-canvas,canvas#eng-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
+#hud-cam{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+#hud-cam-controls{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:5}
+#hud-cam-controls button{
+  width:30px;height:30px;background:rgba(0,0,0,0.6);border:1px solid #1a4a2a;
+  color:var(--g);border-radius:4px;cursor:pointer;font-size:14px;
+}
+#hud-cam-controls button:hover{border-color:#2a7a4a}
+#hud-cam-controls button.active{border-color:var(--g);background:rgba(0,60,30,0.7)}
+
+/* ── UFC 頁 ─────────────────────── */
+#view-ufc{flex:1;display:none;position:relative;overflow:hidden;background:#020504}
+#view-ufc.showing{display:flex;align-items:center;justify-content:center}
+#ufc-unit{
+  width:340px;position:absolute;top:50%;left:50%;
+  transform-origin:center center;
+  transform:translate(-50%,-50%) scale(1);
+  background:linear-gradient(160deg,#3a3a3a,#181818);
+  border-radius:10px;padding:12px 12px 14px;
+  box-shadow:inset 0 0 0 2px #0f0f0f, 0 4px 16px rgba(0,0,0,0.7);
+}
+#ded-wrap{display:grid;grid-template-columns:26px 1fr 26px;gap:4px;margin-bottom:10px}
+#ded-os-l,#ded-os-r{display:flex;flex-direction:column;justify-content:space-around;padding:6px 0}
+.ufc-os{height:26px;background:#2a2a2a;border:1px solid #555;border-radius:2px;color:#ccc;font-family:var(--font);font-size:9px;cursor:pointer}
+.ufc-os:active{background:#444}
+#ded-screen{
+  background:#000;border-radius:3px;padding:8px;
+  box-shadow:inset 0 0 8px rgba(0,0,0,0.9), 0 0 0 2px #0a0a0a;
+  font-family:var(--font);
+}
+/* STEERPT／STORES 兩個子頁固定同樣高度，切換時 UFC 面板尺寸不會跳動 */
+#ded-page-steerpt,#ded-page-stores{min-height:180px}
+.ded-line{color:var(--g);font-size:13px;letter-spacing:1px;min-height:18px;white-space:pre}
+.ded-line.dim{color:#1a5a35}
+#ded-scratch{margin-top:6px;padding-top:5px;border-top:1px solid #0a1a10;color:#fff;font-size:13px;min-height:16px;letter-spacing:1px}
+#ded-scratch.err{color:var(--amber)}
+#ufc-fnrow{display:flex;gap:4px;margin-bottom:8px}
+.ufc-key{
+  flex:1;background:#1e1e1e;border:1px solid #444;border-radius:3px;
+  color:#bbb;font-family:var(--font);font-size:10px;font-weight:bold;
+  padding:7px 2px;cursor:pointer;letter-spacing:0.3px;
+}
+.ufc-key:active{background:#333}
+.ufc-key.active{border-color:var(--g);color:var(--g)}
+.ufc-key.ent{color:var(--g);border-color:#1a5a35}
+.ufc-key.clr{color:#ff8a6a}
+#ufc-numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+
+/* ── STORES 子頁（火控/掛載）─────────────────────── */
+/* 用 flexbox 排 5 個掛載點：橫向永遠不會重疊，靠 margin-bottom 做出高低錯落的「V」形機翼感 */
+#stores-wrap{display:flex;flex-direction:column;gap:10px}
+#jet-silhouette{
+  position:relative;display:flex;align-items:flex-end;justify-content:center;
+  gap:4px;padding-top:32px;margin:4px 0 0;width:100%;
+}
+#jet-silhouette::before{
+  content:'';position:absolute;left:50%;top:0;transform:translateX(-50%);
+  width:0;height:0;z-index:0;
+  border-left:26px solid transparent;border-right:26px solid transparent;
+  border-bottom:74px solid #12251a;
+}
+.sta-btn{
+  position:relative;z-index:1;flex:1;min-width:0;height:38px;
+  background:#161616;border:1px solid #2a5a3a;
+  border-radius:3px;color:var(--g);font-family:var(--font);font-size:8px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.25;padding:2px 1px;overflow:hidden;
+}
+.sta-btn span{font-size:8px}
+.sta-btn:active{background:#0d2a18}
+#sta1,#sta5{margin-bottom:0}
+#sta2,#sta4{margin-bottom:14px}
+#sta3{margin-bottom:28px}
+#arm-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px}
+#arm-switch{
+  width:110px;height:34px;border-radius:4px;border:2px solid #333;
+  background:#161616;color:#888;font-family:var(--font);font-size:12px;font-weight:bold;
+  letter-spacing:2px;cursor:pointer;
+}
+#arm-switch.armed{background:#3a0a0a;border-color:var(--red);color:var(--red)}
+#arm-switch.safe{background:#0a2a16;border-color:var(--g);color:var(--g)}
+#stores-hint{color:#4a6a5a;font-size:9px;text-align:center;line-height:1.6}
+
+/* ── TSD 頁 ─────────────────────── */
+#view-tsd{flex:1;display:block;position:relative;overflow:hidden}
+#tsd-map-container{width:100%;height:100%}
+#tsd-overlay{
+  position:absolute;top:6px;left:6px;
+  background:rgba(0,0,0,0.75);border:1px solid #0a3a20;
+  padding:5px 8px;font-size:11px;line-height:1.7;color:var(--g);
+  pointer-events:none;z-index:500;min-width:150px;
+}
+#tsd-controls{
+  position:absolute;bottom:10px;right:10px;
+  display:flex;flex-direction:column;gap:4px;z-index:500;
+}
+#tsd-controls button{
+  width:32px;height:32px;background:rgba(0,0,0,0.85);
+  border:1px solid #1a4a2a;color:var(--g);font-size:16px;
+  cursor:pointer;border-radius:3px;font-family:var(--font);
+}
+.tsd-wpt-label{background:transparent;border:none;box-shadow:none;color:var(--g);font-family:var(--font);font-size:10px}
+
+/* ── RDR 頁 ─────────────────────── */
+#view-rdr{flex:1;display:none;position:relative;overflow:hidden}
+#rdr-map-bg{position:absolute;inset:0;z-index:1}
+canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#rdr-title{
+  position:absolute;top:6px;left:8px;right:8px;
+  display:flex;justify-content:space-between;align-items:center;
+  pointer-events:none;z-index:600;font-size:12px;letter-spacing:1px;color:var(--g);
+}
+#rdr-controls{
+  position:absolute;top:32px;right:6px;
+  display:flex;flex-direction:column;gap:4px;z-index:650;
+}
+#rdr-controls button{
+  width:34px;height:30px;background:rgba(0,0,0,0.85);
+  border:1px solid #1a4a2a;color:var(--g);
+  font-family:var(--font);font-size:12px;cursor:pointer;border-radius:2px;
+}
+#rdr-controls button.active{border-color:var(--g);background:#062a16}
+#rdr-range-label{
+  position:absolute;bottom:8px;left:8px;color:var(--g);font-size:10px;z-index:600;
+  background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:2px;
+}
+
+/* ── About / iOS modal ─────────────────────── */
+#ios-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.92);
+  display:none;align-items:center;justify-content:center;
+  z-index:2000;flex-direction:column;gap:16px;text-align:center;padding:20px;
+}
+#ios-modal h2{color:var(--g);font-size:18px}
+#ios-modal p{font-size:13px;color:#8ab89a;max-width:300px}
+#ios-modal button{
+  background:var(--g);color:#000;border:none;
+  padding:12px 28px;font-size:15px;border-radius:4px;
+  font-family:var(--font);cursor:pointer;font-weight:bold;
+}
+#about-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.85);
+  display:none;align-items:center;justify-content:center;
+  z-index:2100;padding:20px;
+}
+#about-box{
+  max-width:480px;width:100%;background:#050505;
+  border:1px solid #1a3a2a;border-radius:6px;
+  padding:24px 26px 20px;position:relative;
+  box-shadow:0 8px 30px rgba(0,0,0,0.7);font-family:var(--font);
+}
+#about-close{
+  position:absolute;top:10px;right:10px;
+  background:none;border:1px solid #2a4a3a;color:#6a9a7a;
+  width:26px;height:26px;border-radius:4px;cursor:pointer;
+  font-family:var(--font);font-size:12px;
+}
+#about-close:hover{color:#fff;border-color:#4a7a5a}
+#about-title{color:var(--g);font-size:15px;letter-spacing:1.5px;margin-bottom:14px;padding-right:24px}
+#about-body{color:#c8d8cc;font-size:13px;line-height:2;white-space:pre-line}
+#about-foot{margin-top:16px;padding-top:10px;border-top:1px solid #142a1e;color:#3a5a48;font-size:10px;letter-spacing:2px}
+</style>
+</head>
+<body>
+<div id="status-bar">
+  <span id="callsign">VIPER 1</span>
+  <a id="civ-link" href="index.html" title="Civilian dashboard">✈ CIVILIAN</a>
+  <button id="about-toggle" title="About">ℹ ABOUT</button>
+  <span class="gps-badge gps-none" id="gps-status">GPS: NO SIGNAL</span>
+  <span id="sim-badge">[SIM]</span>
+  <span id="https-warn">⚠ HTTPS required for sensor access</span>
+  <span id="orient-status">ATT: WAITING</span>
+</div>
+
+<div id="app-root">
+  <div id="left-panel">
+    <div id="left-tab-bar">
+      <button class="ftab active" data-tab="hud">HUD</button>
+      <button class="ftab" data-tab="ufc">UFC</button>
+    </div>
+
+    <!-- HUD -->
+    <div id="view-hud">
+      <div id="hud-upper">
+        <video id="hud-cam" autoplay playsinline muted></video>
+        <canvas id="hud-canvas"></canvas>
+        <div id="hud-cam-controls">
+          <button id="hud-cam-toggle" title="Camera HUD overlay">📷</button>
+          <button id="hud-cam-flip" title="Switch camera">⟲</button>
+        </div>
+      </div>
+      <div id="eng-panel"><canvas id="eng-canvas"></canvas></div>
+    </div>
+
+    <!-- UFC -->
+    <div id="view-ufc">
+      <div id="ufc-unit">
+        <div id="ded-wrap">
+          <div id="ded-os-l">
+            <button class="ufc-os" id="os1">OS1</button>
+            <button class="ufc-os" id="os2">OS2</button>
+          </div>
+          <div id="ded-screen">
+            <div id="ded-page-steerpt">
+              <div class="ded-line" id="ded-l1">STPT 01</div>
+              <div class="ded-line" id="ded-l2">N ----.----</div>
+              <div class="ded-line" id="ded-l3">E ----.----</div>
+              <div class="ded-line dim" id="ded-l4">BRG ---&deg; RNG ---NM</div>
+            </div>
+            <div id="ded-page-stores" style="display:none">
+              <div id="stores-wrap">
+                <div id="jet-silhouette">
+                  <button class="sta-btn" id="sta1">STA1<br><span>-</span></button>
+                  <button class="sta-btn" id="sta2">STA2<br><span>-</span></button>
+                  <button class="sta-btn" id="sta3">STA3<br><span>-</span></button>
+                  <button class="sta-btn" id="sta4">STA4<br><span>-</span></button>
+                  <button class="sta-btn" id="sta5">STA5<br><span>-</span></button>
+                </div>
+                <div id="arm-row">
+                  <button id="arm-switch" class="safe">SAFE</button>
+                </div>
+                <div id="stores-hint">TAP STATION TO CYCLE STORE</div>
+              </div>
+            </div>
+            <div id="ded-scratch">&nbsp;</div>
+          </div>
+          <div id="ded-os-r">
+            <button class="ufc-os" id="os3">OS3</button>
+            <button class="ufc-os" id="os4">OS4</button>
+          </div>
+        </div>
+
+        <div id="ufc-fnrow">
+          <button class="ufc-key" data-fn="steerpt">STEERPT</button>
+          <button class="ufc-key" data-fn="stores">STORES</button>
+          <button class="ufc-key" data-fn="up">UP</button>
+          <button class="ufc-key" data-fn="dn">DN</button>
+        </div>
+
+        <div id="ufc-numpad">
+          <button class="ufc-key" data-ch="1">1</button>
+          <button class="ufc-key" data-ch="2">2</button>
+          <button class="ufc-key" data-ch="3">3</button>
+          <button class="ufc-key" data-ch="4">4</button>
+          <button class="ufc-key" data-ch="5">5</button>
+          <button class="ufc-key" data-ch="6">6</button>
+          <button class="ufc-key" data-ch="7">7</button>
+          <button class="ufc-key" data-ch="8">8</button>
+          <button class="ufc-key" data-ch="9">9</button>
+          <button class="ufc-key" data-ch=".">.</button>
+          <button class="ufc-key" data-ch="0">0</button>
+          <button class="ufc-key" data-ch="/">/</button>
+          <button class="ufc-key" id="ufc-pm">+/&minus;</button>
+          <button class="ufc-key clr" id="ufc-clr">CLR</button>
+          <button class="ufc-key ent" id="ufc-ent">ENT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="right-panel">
+    <div id="right-tab-bar">
+      <button class="ftab active" data-tab="tsd">TSD</button>
+      <button class="ftab" data-tab="rdr">RDR</button>
+    </div>
+
+    <!-- TSD -->
+    <div id="view-tsd">
+      <div id="tsd-map-container"></div>
+      <div id="tsd-overlay">
+        <div>LAT: <span id="o-lat">--</span></div>
+        <div>LON: <span id="o-lon">--</span></div>
+        <div>GS: <span id="o-spd">-- KTS</span></div>
+        <div>ALT: <span id="o-alt">-- FT</span></div>
+        <div>HDG: <span id="o-hdg">---°</span></div>
+        <div>VSI: <span id="o-vsi">-- FPM</span></div>
+      </div>
+      <div id="tsd-controls">
+        <button id="tsd-zoom-in">+</button>
+        <button id="tsd-zoom-out">−</button>
+        <button id="tsd-center" title="center lock">✈</button>
+      </div>
+    </div>
+
+    <!-- RDR -->
+    <div id="view-rdr">
+      <div id="rdr-map-bg"></div>
+      <canvas id="rdr-canvas"></canvas>
+      <div id="rdr-title">
+        <span>SEARCH RADAR</span>
+        <span id="rdr-time" style="color:#ffb300;font-size:10px">--:--Z</span>
+      </div>
+      <div id="rdr-controls">
+        <button id="rdr-zoom-in">+</button>
+        <button id="rdr-zoom-out">−</button>
+        <button id="rdr-orient-btn" class="active">HDG<br>UP</button>
+      </div>
+      <div id="rdr-range-label">RNG <span id="rdr-range-val">320</span>NM</div>
+    </div>
+  </div>
+</div>
+
+<div id="ios-modal">
+  <h2>ENABLE SENSORS</h2>
+  <p>iOS requires your permission to access the gyroscope and orientation sensors.</p>
+  <button id="btn-ios-perm">ALLOW SENSOR ACCESS</button>
+</div>
+
+<div id="about-modal">
+  <div id="about-box">
+    <button id="about-close">✕</button>
+    <h2 id="about-title"></h2>
+    <p id="about-body"></p>
+    <div id="about-foot">VIPER HUD</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// 0. 語系（戰機版固定英文，不跟系統語言切換）
+// ═══════════════════════════════════════════════
+const LANG = 'en';
+function t(zh, en){ return LANG === 'zh' ? zh : en; }
+document.title = t('VIPER HUD 戰機儀表', 'VIPER HUD');
+document.documentElement.lang = LANG === 'zh' ? 'zh-TW' : 'en';
+
+document.getElementById('civ-link').title = t('切換到民航版儀表板', 'Switch to civilian dashboard');
+document.getElementById('civ-link').textContent = t('✈ 民航版', '✈ CIVILIAN');
+document.getElementById('about-toggle').title = t('關於', 'About');
+document.getElementById('https-warn').textContent = t('⚠ 需要 HTTPS 才能使用感應器', '⚠ HTTPS required for sensor access');
+document.getElementById('orient-status').textContent = t('姿態: 等待中', 'ATT: WAITING');
+document.getElementById('gps-status').textContent = t('GPS: 無訊號', 'GPS: NO SIGNAL');
+document.querySelector('#ios-modal h2').textContent = t('啟用感應器', 'ENABLE SENSORS');
+document.querySelector('#ios-modal p').textContent = t('iOS 需要您的授權才能存取陀螺儀與方向感應器', 'iOS requires your permission to access the gyroscope and orientation sensors.');
+document.getElementById('btn-ios-perm').textContent = t('允許感應器存取', 'ALLOW SENSOR ACCESS');
+document.getElementById('tsd-center').title = t('中心鎖定', 'Center lock');
+document.getElementById('hud-cam-toggle').title = t('鏡頭透視 HUD', 'Camera see-through HUD');
+document.getElementById('hud-cam-flip').title = t('切換前/後鏡頭', 'Switch front/back camera');
+document.getElementById('about-title').textContent = t('關於這個計畫', 'ABOUT THIS PROJECT');
+document.getElementById('about-body').textContent = t(
+`我一直很喜歡飛行，但現實中有太多門檻讓我無法真正成為飛行員——高昂的訓練費用、嚴格的法規與體檢，還有時間與機會的限制，都讓「開飛機」這件事離我很遠。
+
+這是那個夢想的另一個版本：如果真的能開的是戰機呢？HUD、UFC、掛載管理——都是想像出來的駕駛艙，但抬頭看出去的路，是真的。`,
+`I've always loved flying, but too many things in real life stood between me and actually becoming a pilot — the cost of training, strict regulations and medical requirements, and simply never having the time or opportunity.
+
+This is another version of that dream: what if it were a fighter instead? The HUD, the UFC, the stores page — all of it is an imagined cockpit, but the road ahead is real.`
+);
+
+// ═══════════════════════════════════════════════
+// A. 配置常數
+// ═══════════════════════════════════════════════
+const LW = 800, LH = 600;
+const EG_LW = 800, EG_LH = 400;
+const HUD_GREEN = '#00ff66';
+
+// ═══════════════════════════════════════════════
+// B. 狀態物件（跟民航版同一套邏輯，獨立複製一份）
+// ═══════════════════════════════════════════════
+const STATE = {
+  lat:null, lon:null,
+  altitude:0, altitudeFt:0,
+  groundSpeed:0, airspeedKts:0,
+  gpsCourse:0, accuracy:null,
+  gpsFixQuality:'none',
+  heading:0, pitch:0, roll:0,
+  orientationAvailable:false,
+  vsi:0,
+  _altHistory:[],
+  trackPoints:[],
+  simMode:false,
+  lastFrameTs:0,
+};
+
+const MAP = {
+  instance:null, marker:null,
+  track:null, lookAhead:null,
+  centerLock:true,
+};
+
+const SIM = {
+  lat:25.0375, lon:121.5637,
+  alt:3000, spd:350,
+  hdg:45, pitch:0, roll:0,
+  vsi:0, phase:'level', phaseAge:0,
+};
+
+function enableSimMode(){
+  if(STATE.simMode) return;
+  STATE.simMode = true;
+  document.getElementById('sim-badge').style.display='inline';
+  SIM.lat = STATE.lat || 25.0375;
+  SIM.lon = STATE.lon || 121.5637;
+}
+function enableSimOrientation(){}
+
+function updateSimulation(ts){
+  const dt = Math.min((ts - STATE.lastFrameTs) / 1000, 0.1);
+  SIM.phaseAge += dt;
+
+  // 腳本：平飛→右轉坡度→爬升→改平，循環，速度比民航版快得多
+  const phase = Math.floor(SIM.phaseAge / 25) % 4;
+  switch(phase){
+    case 0: SIM.phase='level'; SIM.roll=0; SIM.pitch=0; SIM.vsi=0; break;
+    case 1: SIM.phase='turn';  SIM.roll=35; SIM.vsi=0; SIM.pitch=2;
+      SIM.hdg = (SIM.hdg + 25*dt) % 360; break;
+    case 2: SIM.phase='climb'; SIM.roll=0; SIM.pitch=8; SIM.vsi=3000; break;
+    case 3: SIM.phase='level'; SIM.roll=0; SIM.pitch=0; SIM.vsi=0; break;
+  }
+
+  STATE.roll   = lerp(STATE.roll,   SIM.roll,   0.06);
+  STATE.pitch  = lerp(STATE.pitch,  SIM.pitch,  0.06);
+  STATE.heading= lerpAngle(STATE.heading, SIM.hdg, 0.06);
+
+  const spdMs = SIM.spd * 0.514444;
+  const hdgRad = SIM.hdg * Math.PI/180;
+  SIM.lat += (spdMs * Math.cos(hdgRad) * dt) / 111320;
+  SIM.lon += (spdMs * Math.sin(hdgRad) * dt) / (111320 * Math.cos(SIM.lat*Math.PI/180));
+  SIM.alt += SIM.vsi * dt / 60;
+
+  STATE.lat = SIM.lat;
+  STATE.lon = SIM.lon;
+  STATE.altitudeFt = SIM.alt;
+  STATE.airspeedKts = SIM.spd;
+  STATE.vsi = SIM.vsi;
+  STATE.gpsCourse = SIM.hdg;
+
+  pushTrackPoint(SIM.lat, SIM.lon);
+}
+
+// ═══════════════════════════════════════════════
+// C. 感應器初始化
+// ═══════════════════════════════════════════════
+function initSensors(){
+  if(location.protocol !== 'https:' && location.hostname !== 'localhost'){
+    document.getElementById('https-warn').style.display='inline';
+  }
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if(isIOS && typeof DeviceOrientationEvent !== 'undefined' &&
+     typeof DeviceOrientationEvent.requestPermission === 'function'){
+    document.getElementById('ios-modal').style.display='flex';
+    document.getElementById('btn-ios-perm').addEventListener('click', async()=>{
+      try{
+        const res = await DeviceOrientationEvent.requestPermission();
+        if(res === 'granted') startOrientation();
+      }catch(e){}
+      document.getElementById('ios-modal').style.display='none';
+    });
+  } else {
+    startOrientation();
+  }
+
+  if(navigator.geolocation){
+    navigator.geolocation.watchPosition(onGpsUpdate, onGpsError,{
+      enableHighAccuracy:true, maximumAge:500, timeout:10000
+    });
+  }
+
+  setTimeout(()=>{ if(STATE.lat===null) enableSimMode(); }, 5000);
+  setTimeout(()=>{ if(!STATE.orientationAvailable) enableSimOrientation(); }, 3000);
+}
+
+function startOrientation(){
+  window.addEventListener('deviceorientation', onOrientation, true);
+}
+
+// ═══════════════════════════════════════════════
+// D. GPS 回調
+// ═══════════════════════════════════════════════
+function onGpsUpdate(pos){
+  const p = pos.coords;
+  STATE.lat = p.latitude;
+  STATE.lon = p.longitude;
+  STATE.altitude = p.altitude || 0;
+  STATE.altitudeFt = STATE.altitude * 3.28084;
+  STATE.groundSpeed = p.speed || 0;
+  STATE.airspeedKts = STATE.groundSpeed * 1.94384;
+  STATE.gpsCourse = p.heading || STATE.heading;
+  STATE.accuracy = p.accuracy;
+  STATE.gpsFixQuality = p.accuracy < 20 ? 'good' : p.accuracy < 100 ? 'degraded' : 'none';
+
+  const now = Date.now();
+  STATE._altHistory.push({alt:STATE.altitudeFt, ts:now});
+  if(STATE._altHistory.length > 20) STATE._altHistory.shift();
+  STATE.vsi = computeVSI();
+
+  pushTrackPoint(STATE.lat, STATE.lon);
+  updateGpsStatusUI();
+  updateTsdMap();
+}
+function onGpsError(err){
+  STATE.gpsFixQuality = 'none';
+  updateGpsStatusUI();
+}
+function computeVSI(){
+  const h = STATE._altHistory;
+  if(h.length < 2) return 0;
+  const old = h[Math.max(0, h.length-6)];
+  const now = h[h.length-1];
+  const dtMin = (now.ts - old.ts) / 60000;
+  if(dtMin < 0.001) return 0;
+  return (now.alt - old.alt) / dtMin;
+}
+function pushTrackPoint(lat, lon){
+  STATE.trackPoints.push({lat, lon});
+  if(STATE.trackPoints.length > 500) STATE.trackPoints.shift();
+}
+function updateGpsStatusUI(){
+  const el = document.getElementById('gps-status');
+  switch(STATE.gpsFixQuality){
+    case 'good':
+      el.textContent=t('GPS: 良好','GPS: GOOD'); el.className='gps-badge gps-good'; break;
+    case 'degraded':
+      el.textContent=t('GPS: 弱','GPS: WEAK'); el.className='gps-badge gps-degraded'; break;
+    default:
+      el.textContent=t('GPS: 無訊號','GPS: NO SIGNAL'); el.className='gps-badge gps-none';
+  }
+}
+
+// ═══════════════════════════════════════════════
+// E. 姿態回調
+// ═══════════════════════════════════════════════
+function onOrientation(evt){
+  if(evt.alpha === null) return;
+  STATE.orientationAvailable = true;
+  document.getElementById('orient-status').textContent=t('姿態: 正常','ATT: OK');
+  document.getElementById('orient-status').style.color='var(--g)';
+
+  const rawHdg = evt.webkitCompassHeading != null
+    ? evt.webkitCompassHeading
+    : (360 - evt.alpha) % 360;
+  const rawPitch = clamp(evt.beta  || 0, -90, 90);
+  const rawRoll  = clamp(evt.gamma || 0, -90, 90);
+
+  if(!STATE.simMode){
+    STATE.heading = lerpAngle(STATE.heading, rawHdg,   0.3);
+    STATE.pitch   = lerp(STATE.pitch,   rawPitch, 0.3);
+    STATE.roll    = lerp(STATE.roll,    rawRoll,  0.3);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// 工具函式
+// ═══════════════════════════════════════════════
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function lerpAngle(a,b,t){
+  let d = ((b-a)+540)%360-180;
+  return (a+d*t+360)%360;
+}
+function haversineNm(lat1,lon1,lat2,lon2){
+  const R = 3440.065;
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function bearingDeg(lat1,lon1,lat2,lon2){
+  const φ1 = lat1*Math.PI/180, φ2 = lat2*Math.PI/180;
+  const λ1 = lon1*Math.PI/180, λ2 = lon2*Math.PI/180;
+  const y = Math.sin(λ2-λ1)*Math.cos(φ2);
+  const x = Math.cos(φ1)*Math.sin(φ2) - Math.sin(φ1)*Math.cos(φ2)*Math.cos(λ2-λ1);
+  return (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+}
+
+// ═══════════════════════════════════════════════
+// H. Canvas 工具函式（HUD／引擎面板共用）
+// ═══════════════════════════════════════════════
+let hudCanvas, hudCtx, hScaleX, hScaleY;
+function setupHudCanvas(){
+  hudCanvas = document.getElementById('hud-canvas');
+  hudCtx = hudCanvas.getContext('2d');
+  resizeHudCanvas();
+  window.addEventListener('resize', resizeHudCanvas);
+}
+function resizeHudCanvas(){
+  const panel = document.getElementById('hud-upper');
+  hudCanvas.width  = panel.clientWidth  * window.devicePixelRatio;
+  hudCanvas.height = panel.clientHeight * window.devicePixelRatio;
+  hudCanvas.style.width  = panel.clientWidth+'px';
+  hudCanvas.style.height = panel.clientHeight+'px';
+  hScaleX = hudCanvas.width / LW;
+  hScaleY = hudCanvas.height / LH;
+}
+function hx(x){ return x*hScaleX; }
+function hy(y){ return y*hScaleY; }
+function hs(s){ return s*Math.min(hScaleX,hScaleY); }
+function hudFont(size){ return `${hs(size)}px 'Share Tech Mono',monospace`; }
+
+let engCanvas, engCtx;
+function setupEngCanvas(){
+  engCanvas = document.getElementById('eng-canvas');
+  engCtx = engCanvas.getContext('2d');
+  resizeEngCanvas();
+  window.addEventListener('resize', resizeEngCanvas);
+}
+function resizeEngCanvas(){
+  const panel = document.getElementById('eng-panel');
+  engCanvas.width  = panel.clientWidth  * window.devicePixelRatio;
+  engCanvas.height = panel.clientHeight * window.devicePixelRatio;
+  engCanvas.style.width  = panel.clientWidth+'px';
+  engCanvas.style.height = panel.clientHeight+'px';
+}
+
+// ═══════════════════════════════════════════════
+// I. HUD 繪製（綠色單色向量符號，無天空/地面色塊）
+// ═══════════════════════════════════════════════
+const HUD_C = {cx:400, cy:310};
+const HUD_HDG = {x:120, y:8, w:560, h:26};
+
+function drawHud(){
+  hudCtx.clearRect(0,0,hudCanvas.width,hudCanvas.height);
+  hudCtx.save();
+  hudCtx.strokeStyle = HUD_GREEN;
+  hudCtx.fillStyle = HUD_GREEN;
+  hudCtx.lineWidth = hs(1.5);
+  hudCtx.shadowColor = HUD_GREEN;
+  hudCtx.shadowBlur = hs(2);
+
+  drawHudHeading();
+  drawHudPitchLadder();
+  drawHudVelocityVector();
+  drawHudReadouts();
+  drawHudCaution();
+
+  hudCtx.restore();
+}
+
+function drawHudHeading(){
+  const {x,y,w,h} = HUD_HDG;
+  const hdg = STATE.heading;
+  const PPD = hx(w)/90;
+  const CX = hx(x+w/2);
+
+  hudCtx.save();
+  hudCtx.beginPath();
+  hudCtx.rect(hx(x),hy(y),hx(w),hy(h));
+  hudCtx.clip();
+
+  hudCtx.lineWidth = hs(1);
+  hudCtx.font = hudFont(11);
+  hudCtx.textAlign = 'center';
+  for(let d=-50; d<=50; d++){
+    const deg = ((Math.round(hdg)+d)%360+360)%360;
+    const xPos = CX + d*PPD;
+    const isMajor = deg%10===0;
+    const isCard = deg%90===0;
+    if(!isMajor) continue;
+    const tH = isCard ? hy(14) : hy(9);
+    hudCtx.beginPath(); hudCtx.moveTo(xPos,hy(y)+hy(h)); hudCtx.lineTo(xPos,hy(y)+hy(h)-tH); hudCtx.stroke();
+    const label = isCard ? (['N','E','S','W'])[deg/90] : String(deg/10).padStart(2,'0');
+    hudCtx.fillText(label, xPos, hy(y)+hs(11));
+  }
+  hudCtx.restore();
+
+  // 瞄準基準三角（畫面正中央，指向航向帶）
+  hudCtx.beginPath();
+  hudCtx.moveTo(CX, hy(y+h)+hs(2));
+  hudCtx.lineTo(CX-hs(7), hy(y+h)+hs(12));
+  hudCtx.lineTo(CX+hs(7), hy(y+h)+hs(12));
+  hudCtx.closePath();
+  hudCtx.fill();
+
+  hudCtx.strokeRect(hx(x),hy(y),hx(w),hy(h));
+  hudCtx.font = hudFont(13);
+  hudCtx.fillText(String(Math.round(hdg)%360).padStart(3,'0'), CX, hy(y+h)+hs(28));
+}
+
+function drawHudPitchLadder(){
+  const {cx,cy} = HUD_C;
+  const pitchPx = STATE.pitch * hs(4.6);
+  const rollRad = STATE.roll * Math.PI/180;
+
+  hudCtx.save();
+  hudCtx.beginPath();
+  hudCtx.rect(hx(60),hy(46),hx(680),hy(430));
+  hudCtx.clip();
+
+  hudCtx.translate(hx(cx), hy(cy));
+  hudCtx.rotate(rollRad);
+  hudCtx.translate(-hx(cx), -hy(cy));
+
+  hudCtx.font = hudFont(11);
+  hudCtx.textAlign = 'center';
+  for(let deg=-90; deg<=90; deg+=5){
+    const yy = hy(cy) - pitchPx - deg*hs(4.6);
+    if(yy < hy(20) || yy > hy(560)) continue;
+    const isMajor = deg%10===0;
+    const half = isMajor ? hs(46) : hs(24);
+    const gap = hs(18);
+    hudCtx.lineWidth = isMajor ? hs(1.6) : hs(1);
+    if(deg === 0){
+      // 地平線：中央留缺口的長線
+      hudCtx.beginPath(); hudCtx.moveTo(hx(cx)-hs(140), yy); hudCtx.lineTo(hx(cx)-gap, yy); hudCtx.stroke();
+      hudCtx.beginPath(); hudCtx.moveTo(hx(cx)+gap, yy); hudCtx.lineTo(hx(cx)+hs(140), yy); hudCtx.stroke();
+      continue;
+    }
+    hudCtx.setLineDash(deg < 0 ? [hs(6),hs(5)] : []);
+    hudCtx.beginPath(); hudCtx.moveTo(hx(cx)-gap-half, yy); hudCtx.lineTo(hx(cx)-gap, yy); hudCtx.stroke();
+    hudCtx.beginPath(); hudCtx.moveTo(hx(cx)+gap, yy); hudCtx.lineTo(hx(cx)+gap+half, yy); hudCtx.stroke();
+    hudCtx.setLineDash([]);
+    if(isMajor){
+      hudCtx.fillText(Math.abs(deg), hx(cx)-gap-half-hs(12), yy+hs(4));
+      hudCtx.fillText(Math.abs(deg), hx(cx)+gap+half+hs(12), yy+hs(4));
+    }
+  }
+  hudCtx.restore();
+}
+
+function drawHudVelocityVector(){
+  const {cx,cy} = HUD_C;
+  hudCtx.save();
+  hudCtx.lineWidth = hs(2);
+  hudCtx.beginPath();
+  hudCtx.arc(hx(cx), hy(cy), hs(9), 0, Math.PI*2);
+  hudCtx.stroke();
+  hudCtx.beginPath();
+  hudCtx.moveTo(hx(cx)-hs(9), hy(cy)); hudCtx.lineTo(hx(cx)-hs(22), hy(cy));
+  hudCtx.moveTo(hx(cx)+hs(9), hy(cy)); hudCtx.lineTo(hx(cx)+hs(22), hy(cy));
+  hudCtx.moveTo(hx(cx), hy(cy)-hs(9)); hudCtx.lineTo(hx(cx), hy(cy)-hs(16));
+  hudCtx.stroke();
+  hudCtx.restore();
+}
+
+function drawHudReadouts(){
+  const spd = Math.round(STATE.airspeedKts);
+  const alt = Math.round(STATE.altitudeFt);
+  const g = clamp(1/Math.max(0.15,Math.cos(STATE.roll*Math.PI/180)), 1, 9);
+  const aoa = clamp(4 + STATE.pitch*0.3, 0, 20);
+
+  hudCtx.save();
+  hudCtx.font = hudFont(22);
+  hudCtx.textAlign = 'right';
+  hudCtx.fillText(String(spd), hx(115), hy(HUD_C.cy)+hs(8));
+  hudCtx.textAlign = 'left';
+  hudCtx.fillText(String(alt), hx(685), hy(HUD_C.cy)+hs(8));
+
+  hudCtx.font = hudFont(10);
+  hudCtx.textAlign = 'right';
+  hudCtx.fillText('KTS', hx(115), hy(HUD_C.cy)+hs(24));
+  hudCtx.textAlign = 'left';
+  hudCtx.fillText('FT', hx(685), hy(HUD_C.cy)+hs(24));
+
+  hudCtx.font = hudFont(13);
+  hudCtx.textAlign = 'left';
+  hudCtx.fillText(g.toFixed(1)+'G', hx(30), hy(556));
+  hudCtx.textAlign = 'right';
+  hudCtx.fillText(t('攻角 ','AOA ')+aoa.toFixed(1)+'°', hx(770), hy(556));
+  hudCtx.restore();
+}
+
+function drawHudCaution(){
+  hudCtx.save();
+  hudCtx.font = hudFont(11);
+  hudCtx.textAlign = 'left';
+  hudCtx.fillStyle = STATE.simMode ? '#ffb300' : '#0a3a20';
+  hudCtx.fillText(STATE.simMode ? 'SIM' : t('現場','LIVE'), hx(20), hy(28));
+  hudCtx.restore();
+}
+
+// ═══════════════════════════════════════════════
+// I-X. 相機透視 HUD（用手機鏡頭當「透明玻璃」，符號疊在即時畫面上）
+// ═══════════════════════════════════════════════
+let hudCamStream = null;
+let hudCamFacing = 'environment';
+
+function initHudCamControls(){
+  document.getElementById('hud-cam-toggle').addEventListener('click', ()=>{
+    if(hudCamStream) stopHudCam(); else startHudCam();
+  });
+  document.getElementById('hud-cam-flip').addEventListener('click', flipHudCam);
+}
+
+async function startHudCam(){
+  const video = document.getElementById('hud-cam');
+  const btn = document.getElementById('hud-cam-toggle');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    alert(t('這個瀏覽器不支援相機存取', 'Camera access is not supported in this browser'));
+    return;
+  }
+  try{
+    hudCamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: hudCamFacing } }, audio: false
+    });
+    video.srcObject = hudCamStream;
+    video.style.transform = hudCamFacing === 'user' ? 'scaleX(-1)' : 'none';
+    video.style.display = 'block';
+    btn.classList.add('active');
+  }catch(e){
+    alert(t('無法取得相機權限，請確認已允許存取並使用 HTTPS', 'Could not access the camera — check permissions and make sure you are on HTTPS'));
+  }
+}
+
+function stopHudCam(){
+  const video = document.getElementById('hud-cam');
+  const btn = document.getElementById('hud-cam-toggle');
+  if(hudCamStream){
+    hudCamStream.getTracks().forEach(tr=>tr.stop());
+    hudCamStream = null;
+  }
+  video.srcObject = null;
+  video.style.display = 'none';
+  btn.classList.remove('active');
+}
+
+async function flipHudCam(){
+  if(!hudCamStream) return;
+  hudCamFacing = hudCamFacing === 'environment' ? 'user' : 'environment';
+  stopHudCam();
+  await startHudCam();
+}
+
+// ═══════════════════════════════════════════════
+// J. 引擎資訊條（RPM% / FTIT / 油量，跟隨模擬飛行階段）
+// ═══════════════════════════════════════════════
+const ENG_STATE = { rpm:82, ftit:520, fuel:6000 };
+const ENG_FUEL_CAPACITY = 6000; // lbs，僅供顯示參考
+
+function updateEngineModel(ts){
+  let targetRpm = 84, targetFtit = 540;
+  if(SIM && STATE.simMode){
+    switch(SIM.phase){
+      case 'climb': targetRpm=97; targetFtit=640; break;
+      case 'turn':  targetRpm=90; targetFtit=580; break;
+      default:      targetRpm=84; targetFtit=520;
+    }
+  }
+  ENG_STATE.rpm  = lerp(ENG_STATE.rpm,  targetRpm,  0.02);
+  ENG_STATE.ftit = lerp(ENG_STATE.ftit, targetFtit, 0.02);
+  const dt = Math.min((ts-(ENG_STATE._lastTs||ts))/1000, 0.5);
+  ENG_STATE._lastTs = ts;
+  const flowPph = 20 + (ENG_STATE.rpm-70)*3; // lbs/hr 概略估算
+  ENG_STATE.fuel = Math.max(0, ENG_STATE.fuel - flowPph*dt/3600);
+}
+
+function drawEngPanel(){
+  const W = engCanvas.width, H = engCanvas.height;
+  const sx = W/EG_LW, sy = H/EG_LH;
+  const s = Math.min(sx,sy);
+  const ex=v=>v*sx, ey=v=>v*sy, es=v=>v*s;
+
+  engCtx.clearRect(0,0,W,H);
+  engCtx.strokeStyle = HUD_GREEN; engCtx.fillStyle = HUD_GREEN;
+  engCtx.textAlign='left'; engCtx.font=`${es(12)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(t('引擎','ENGINE'), ex(14), ey(22));
+
+  drawEngGauge(ex,ey,es, 210, 150, 95, 'RPM', ENG_STATE.rpm, 0, 110, '%', v=>v.toFixed(0));
+  drawEngGauge(ex,ey,es, 590, 150, 95, 'FTIT', ENG_STATE.ftit, 0, 900, '°C', v=>v.toFixed(0));
+
+  const fuelPct = ENG_STATE.fuel/ENG_FUEL_CAPACITY*100;
+  engCtx.textAlign='center';
+  engCtx.font = `${es(16)}px 'Share Tech Mono',monospace`;
+  engCtx.fillStyle = fuelPct < 20 ? '#ff3b30' : HUD_GREEN;
+  engCtx.fillText(`FUEL ${Math.round(ENG_STATE.fuel)} LBS (${fuelPct.toFixed(0)}%)`, ex(EG_LW/2), ey(290));
+
+  engCtx.fillStyle = '#2a6a48';
+  engCtx.font = `${es(9.5)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(t('引擎數據為模擬估算，非真實感測器資料','Engine data is simulated, not real sensor telemetry'), ex(EG_LW/2), ey(316));
+}
+
+function drawEngGauge(ex,ey,es, cx,cy,r, label, value, vMin, vMax, unit, fmt){
+  const gx=ex(cx), gy=ey(cy), gr=es(r);
+  const a0=-Math.PI*1.25, a1=Math.PI*0.25;
+  const ratio = clamp((value-vMin)/(vMax-vMin),0,1);
+  const ang = a0+ratio*(a1-a0);
+
+  engCtx.save();
+  engCtx.strokeStyle='#0a3a20'; engCtx.lineWidth=es(7);
+  engCtx.beginPath(); engCtx.arc(gx,gy,gr,a0,a1); engCtx.stroke();
+
+  engCtx.strokeStyle='#1a5a35'; engCtx.lineWidth=es(1.2);
+  for(let i=0;i<=10;i++){
+    const tA=a0+(i/10)*(a1-a0);
+    const inner=gr-es(10), outer=gr;
+    engCtx.beginPath();
+    engCtx.moveTo(gx+Math.cos(tA)*inner, gy+Math.sin(tA)*inner);
+    engCtx.lineTo(gx+Math.cos(tA)*outer, gy+Math.sin(tA)*outer);
+    engCtx.stroke();
+  }
+
+  engCtx.strokeStyle=HUD_GREEN; engCtx.lineWidth=es(3);
+  engCtx.beginPath(); engCtx.moveTo(gx,gy);
+  engCtx.lineTo(gx+Math.cos(ang)*gr*0.82, gy+Math.sin(ang)*gr*0.82);
+  engCtx.stroke();
+  engCtx.fillStyle=HUD_GREEN;
+  engCtx.beginPath(); engCtx.arc(gx,gy,es(4),0,Math.PI*2); engCtx.fill();
+
+  engCtx.textAlign='center';
+  engCtx.font=`${es(19)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(fmt(value), gx, gy+es(34));
+  engCtx.font=`${es(10)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(unit, gx, gy+es(50));
+  engCtx.fillStyle='#3a7a58';
+  engCtx.fillText(label, gx, gy-gr-es(10));
+  engCtx.restore();
+}
+
+// ═══════════════════════════════════════════════
+// K. 主渲染迴圈
+// ═══════════════════════════════════════════════
+function renderLoop(ts){
+  if(STATE.simMode) updateSimulation(ts);
+  STATE.lastFrameTs = ts;
+  updateEngineModel(ts);
+
+  drawHud();
+  drawEngPanel();
+
+  if(STATE.simMode) updateTsdMap();
+
+  requestAnimationFrame(renderLoop);
+}
+
+// ═══════════════════════════════════════════════
+// G. TSD（戰術態勢顯示，取代 NAV，Leaflet 地圖）
+// ═══════════════════════════════════════════════
+function initTsdMap(){
+  const startLat = STATE.lat || 25.0375;
+  const startLon = STATE.lon || 121.5637;
+
+  MAP.instance = L.map('tsd-map-container',{
+    center:[startLat, startLon], zoom:11,
+    zoomControl:false, attributionControl:false,
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{
+    maxZoom:19, opacity:1,
+  }).addTo(MAP.instance);
+  MAP.instance.getPanes().tilePane.style.filter =
+    'sepia(1) hue-rotate(90deg) saturate(8) brightness(0.45) contrast(1.15)';
+
+  const jetSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="30" height="30">
+    <path fill="#00ff66" stroke="#003a1a" stroke-width="0.6"
+      d="M12 1 L13.4 8 L23 12.5 L13.4 14 L12.8 21 L12 19 L11.2 21 L10.6 14 L1 12.5 L10.6 8 Z"/>
+  </svg>`;
+  MAP.marker = L.marker([startLat, startLon],{
+    icon: L.divIcon({ className:'', html:jetSVG, iconSize:[30,30], iconAnchor:[15,15] }),
+    zIndexOffset:1000,
+  }).addTo(MAP.instance);
+
+  MAP.track = L.polyline([], { color:'#00ff66', weight:2, opacity:0.6 }).addTo(MAP.instance);
+
+  MAP.routeLine = L.polyline([], { color:'#ffb300', weight:2, opacity:0.9, dashArray:'2,6' }).addTo(MAP.instance);
+  MAP.stptMarkers = [];
+
+  document.getElementById('tsd-zoom-in').onclick = ()=> MAP.instance.zoomIn();
+  document.getElementById('tsd-zoom-out').onclick = ()=> MAP.instance.zoomOut();
+  document.getElementById('tsd-center').onclick = ()=>{
+    MAP.centerLock = !MAP.centerLock;
+    document.getElementById('tsd-center').style.color = MAP.centerLock ? 'var(--g)' : '#666';
+  };
+  document.getElementById('tsd-center').style.color = 'var(--g)';
+}
+
+function updateTsdMap(){
+  if(!MAP.instance || STATE.lat===null) return;
+  const pos = [STATE.lat, STATE.lon];
+
+  const iconEl = MAP.marker.getElement();
+  if(iconEl){
+    const svg = iconEl.querySelector('svg');
+    if(svg) svg.style.transform = `rotate(${STATE.heading}deg)`;
+  }
+  MAP.marker.setLatLng(pos);
+
+  const pts = STATE.trackPoints.map(p=>[p.lat, p.lon]);
+  MAP.track.setLatLngs(pts);
+
+  if(MAP.centerLock) MAP.instance.setView(pos, MAP.instance.getZoom(), {animate:true, duration:0.3});
+
+  if(STPT.points.length && STATE.lat != null){
+    const aw = STPT.points[STPT.activeIndex];
+    if(aw) MAP.routeLine.setLatLngs([pos,[aw.lat, aw.lon]]);
+    else MAP.routeLine.setLatLngs([]);
+  }
+
+  updateTsdOverlay();
+}
+
+function updateTsdOverlay(){
+  document.getElementById('o-lat').textContent = STATE.lat != null ? STATE.lat.toFixed(5) : '--';
+  document.getElementById('o-lon').textContent = STATE.lon != null ? STATE.lon.toFixed(5) : '--';
+  document.getElementById('o-spd').textContent = Math.round(STATE.airspeedKts)+' KTS';
+  document.getElementById('o-alt').textContent = Math.round(STATE.altitudeFt)+' FT';
+  document.getElementById('o-hdg').textContent = Math.round(STATE.heading)+'°';
+  document.getElementById('o-vsi').textContent = (STATE.vsi>=0?'+':'')+Math.round(STATE.vsi)+' FPM';
+}
+
+function updateStptOnMap(){
+  if(!MAP.instance) return;
+  MAP.stptMarkers.forEach(m=>MAP.instance.removeLayer(m));
+  MAP.stptMarkers = STPT.points.map((w,i)=>{
+    const diamondSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">
+      <rect x="3" y="3" width="8" height="8" fill="${i===STPT.activeIndex?'#ffb300':'#00ff66'}" stroke="#001a0d" stroke-width="1" transform="rotate(45 7 7)"/>
+    </svg>`;
+    const marker = L.marker([w.lat, w.lon], {
+      icon: L.divIcon({ className:'', html:diamondSVG, iconSize:[14,14], iconAnchor:[7,7] }),
+    }).addTo(MAP.instance);
+    marker.bindTooltip(w.name, { permanent:true, direction:'top', className:'tsd-wpt-label' });
+    return marker;
+  });
+  if(STATE.lat != null && STPT.points[STPT.activeIndex]){
+    MAP.routeLine.setLatLngs([[STATE.lat,STATE.lon],[STPT.points[STPT.activeIndex].lat, STPT.points[STPT.activeIndex].lon]]);
+  } else {
+    MAP.routeLine.setLatLngs([]);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// RDR（搜索雷達，取代 WX RADAR — 沿用真實 RainViewer 降雨雷達資料，
+//      改成綠色單色機載雷達風格；同一套地圖濾鏡跟民航版 WX 頁一致，
+//      因為那套濾鏡本來就是綠色磷光風格）
+// ═══════════════════════════════════════════════
+const RDRMAP = { instance:null, radarLayer:null, initialized:false, timestamps:[] };
+const RDR_STATE = { range:320, northUp:false };
+let rdrCanvas, rdrCtx, rdrAnimId;
+
+async function initRdrIfNeeded(){
+  if(RDRMAP.initialized) return;
+  RDRMAP.initialized = true;
+
+  const startLat = STATE.lat || 25.0375;
+  const startLon = STATE.lon || 121.5637;
+
+  RDRMAP.instance = L.map('rdr-map-bg',{
+    center:[startLat, startLon], zoom:7,
+    zoomControl:false, attributionControl:false,
+  });
+
+  RDRMAP.instance.createPane('radarPane');
+  RDRMAP.instance.getPane('radarPane').style.zIndex = 350;
+  RDRMAP.instance.getPane('radarPane').style.pointerEvents = 'none';
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{
+    opacity:1, maxZoom:12,
+  }).addTo(RDRMAP.instance);
+  RDRMAP.instance.getPanes().tilePane.style.filter =
+    'sepia(1) hue-rotate(90deg) saturate(8) brightness(0.38) contrast(1.1)';
+
+  await loadRdrFrames();
+  initRdrCanvas();
+  initRdrControls();
+}
+
+async function loadRdrFrames(){
+  try{
+    const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+    const data = await res.json();
+    RDRMAP.timestamps = data.radar.past || [];
+    if(RDRMAP.timestamps.length > 0){
+      addRdrLayer(RDRMAP.timestamps[RDRMAP.timestamps.length-1]);
+    }
+    setInterval(async()=>{
+      try{
+        const r2 = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        const d2 = await r2.json();
+        const frames = d2.radar.past || [];
+        const latest = frames[frames.length-1];
+        const cur = RDRMAP.timestamps[RDRMAP.timestamps.length-1];
+        if(latest && (!cur || latest.time !== cur.time)){
+          RDRMAP.timestamps.push(latest);
+          addRdrLayer(latest);
+        }
+      }catch(e){}
+    }, 300000);
+  }catch(e){
+    console.warn('RainViewer load failed:', e);
+  }
+}
+
+function addRdrLayer(frame){
+  if(RDRMAP.radarLayer) RDRMAP.instance.removeLayer(RDRMAP.radarLayer);
+  RDRMAP.radarLayer = L.tileLayer(
+    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/4/1_1.png`,
+    { opacity:0.9, tileSize:512, zoomOffset:0, maxZoom:12, pane:'radarPane' }
+  ).addTo(RDRMAP.instance);
+
+  const d = new Date(frame.time * 1000);
+  const hh = d.getHours().toString().padStart(2,'0');
+  const mm = d.getMinutes().toString().padStart(2,'0');
+  document.getElementById('rdr-time').textContent = `${hh}:${mm}Z`;
+}
+
+function initRdrCanvas(){
+  rdrCanvas = document.getElementById('rdr-canvas');
+  rdrCtx = rdrCanvas.getContext('2d');
+  resizeRdrCanvas();
+  window.addEventListener('resize', resizeRdrCanvas);
+}
+function resizeRdrCanvas(){
+  if(!rdrCanvas) return;
+  const el = document.getElementById('view-rdr');
+  rdrCanvas.width  = el.clientWidth  * window.devicePixelRatio;
+  rdrCanvas.height = el.clientHeight * window.devicePixelRatio;
+  rdrCanvas.style.width  = el.clientWidth+'px';
+  rdrCanvas.style.height = el.clientHeight+'px';
+}
+function startRdrLoop(){
+  if(rdrAnimId) return;
+  (function loop(){ rdrAnimId = requestAnimationFrame(loop); drawRdrCanvas(); })();
+}
+function stopRdrLoop(){
+  if(rdrAnimId){ cancelAnimationFrame(rdrAnimId); rdrAnimId=null; }
+}
+
+function drawRdrCanvas(){
+  if(!rdrCtx) return;
+  const W = rdrCanvas.width, H = rdrCanvas.height;
+  const dpr = window.devicePixelRatio || 1;
+
+  rdrCtx.clearRect(0,0,W,H);
+  const cx = W*0.5, cy = H*0.93, maxR = H*0.88;
+  const scanHalf = 65*Math.PI/180;
+  const startA = -Math.PI/2 - scanHalf;
+  const endA   = -Math.PI/2 + scanHalf;
+
+  rdrCtx.fillStyle = '#000000';
+  rdrCtx.fillRect(0,0,W,H);
+
+  rdrCtx.save();
+  rdrCtx.globalCompositeOperation = 'destination-out';
+  rdrCtx.beginPath();
+  rdrCtx.moveTo(cx,cy);
+  rdrCtx.arc(cx,cy,maxR,startA,endA);
+  rdrCtx.closePath();
+  rdrCtx.fill();
+  rdrCtx.restore();
+
+  const RANGES = [80,160,240,320];
+  const nmPx = maxR / RDR_STATE.range;
+  rdrCtx.save();
+  rdrCtx.strokeStyle = 'rgba(0,255,102,0.75)';
+  rdrCtx.lineWidth = dpr*1.5;
+  rdrCtx.setLineDash([dpr*6,dpr*5]);
+  rdrCtx.font = `bold ${dpr*11}px 'Share Tech Mono',monospace`;
+  rdrCtx.fillStyle = '#00ff66';
+  for(const r of RANGES){
+    if(r > RDR_STATE.range) continue;
+    const pr = r*nmPx;
+    rdrCtx.beginPath();
+    rdrCtx.arc(cx,cy,pr,startA,endA);
+    rdrCtx.stroke();
+    const lx2 = cx + pr*Math.cos(endA-0.04);
+    const ly2 = cy + pr*Math.sin(endA-0.04);
+    rdrCtx.textAlign='left';
+    rdrCtx.fillText(`${r}`, lx2+dpr*4, ly2-dpr*2);
+  }
+  rdrCtx.setLineDash([]);
+  rdrCtx.restore();
+
+  rdrCtx.save();
+  rdrCtx.strokeStyle='#00ff66';
+  rdrCtx.lineWidth=dpr*2;
+  rdrCtx.beginPath();
+  rdrCtx.moveTo(cx,cy);
+  rdrCtx.lineTo(cx+maxR*Math.cos(startA), cy+maxR*Math.sin(startA));
+  rdrCtx.moveTo(cx,cy);
+  rdrCtx.lineTo(cx+maxR*Math.cos(endA),   cy+maxR*Math.sin(endA));
+  rdrCtx.stroke();
+  rdrCtx.restore();
+
+  const sweepFrac = (Date.now()/2400) % 1;
+  const sweepA = startA + sweepFrac*(endA-startA);
+  const sx = cx + maxR*Math.cos(sweepA);
+  const sy = cy + maxR*Math.sin(sweepA);
+  const sweepGrad = rdrCtx.createLinearGradient(cx,cy,sx,sy);
+  sweepGrad.addColorStop(0,'rgba(0,255,102,0)');
+  sweepGrad.addColorStop(0.4,'rgba(0,255,102,0.15)');
+  sweepGrad.addColorStop(1,'rgba(0,255,102,0.8)');
+  rdrCtx.save();
+  rdrCtx.strokeStyle = sweepGrad;
+  rdrCtx.lineWidth = dpr*4;
+  rdrCtx.beginPath();
+  rdrCtx.moveTo(cx,cy); rdrCtx.lineTo(sx,sy);
+  rdrCtx.stroke();
+  rdrCtx.fillStyle='rgba(0,255,102,0.10)';
+  rdrCtx.beginPath();
+  rdrCtx.moveTo(cx,cy);
+  rdrCtx.arc(cx,cy,maxR, sweepA-22*Math.PI/180, sweepA);
+  rdrCtx.closePath();
+  rdrCtx.fill();
+  rdrCtx.restore();
+
+  rdrCtx.save();
+  rdrCtx.strokeStyle='#00ff66';
+  rdrCtx.lineWidth=dpr*1.5;
+  rdrCtx.beginPath();
+  rdrCtx.moveTo(cx-dpr*10,cy); rdrCtx.lineTo(cx+dpr*10,cy);
+  rdrCtx.moveTo(cx,cy-dpr*10); rdrCtx.lineTo(cx,cy+dpr*10);
+  rdrCtx.stroke();
+  rdrCtx.restore();
+
+  rdrCtx.fillStyle='#000000';
+  rdrCtx.fillRect(0,cy,W,H-cy);
+}
+
+function initRdrControls(){
+  document.getElementById('rdr-zoom-in').addEventListener('click',()=>{ if(RDRMAP.instance) RDRMAP.instance.zoomIn(); });
+  document.getElementById('rdr-zoom-out').addEventListener('click',()=>{ if(RDRMAP.instance) RDRMAP.instance.zoomOut(); });
+  document.getElementById('rdr-orient-btn').addEventListener('click',()=>{
+    RDR_STATE.northUp = !RDR_STATE.northUp;
+    const btn = document.getElementById('rdr-orient-btn');
+    if(RDR_STATE.northUp){
+      btn.innerHTML = 'NTH<br>UP'; btn.classList.remove('active');
+      document.getElementById('rdr-map-bg').style.transform = 'rotate(0deg)';
+    } else {
+      btn.innerHTML = 'HDG<br>UP'; btn.classList.add('active');
+    }
+  });
+}
+
+// 分頁切換（左：HUD/UFC，右：TSD/RDR）
+function switchLeftTab(tab){
+  document.querySelectorAll('#left-tab-bar .ftab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.getElementById('view-hud').style.display = tab==='hud' ? 'flex' : 'none';
+  const ufcView = document.getElementById('view-ufc');
+  if(tab==='ufc'){ ufcView.classList.add('showing'); fitUfcToPanel(); }
+  else ufcView.classList.remove('showing');
+}
+function switchRightTab(tab){
+  document.querySelectorAll('#right-tab-bar .ftab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.getElementById('view-tsd').style.display = tab==='tsd' ? 'block' : 'none';
+  document.getElementById('view-rdr').style.display = tab==='rdr' ? 'block' : 'none';
+  if(tab==='rdr'){ initRdrIfNeeded(); startRdrLoop(); resizeRdrCanvas(); }
+  else stopRdrLoop();
+  if(tab==='tsd' && MAP.instance) MAP.instance.invalidateSize();
+}
+
+function fitUfcToPanel(){
+  const wrap = document.getElementById('view-ufc');
+  const unit = document.getElementById('ufc-unit');
+  if(!wrap || !unit) return;
+  unit.style.transform = 'translate(-50%,-50%) scale(1)';
+  const availW = wrap.clientWidth - 12;
+  const availH = wrap.clientHeight - 12;
+  const natW = unit.offsetWidth, natH = unit.offsetHeight;
+  if(!natW || !natH) return;
+  const scale = Math.max(0.3, Math.min(availW/natW, availH/natH, 1.8));
+  unit.style.transform = `translate(-50%,-50%) scale(${scale})`;
+}
+
+// ═══════════════════════════════════════════════
+// M. UFC / STORES 狀態機（暫存列 + OS 選擇鍵，比照民航版 MCDU 的邏輯）
+// ═══════════════════════════════════════════════
+const STPT = { points: [], activeIndex: 0 };
+const STORE_TYPES = ['-', 'AIM-9', 'AIM-120', 'MK-82', 'TANK'];
+const STORES = {
+  loadout: [1,2,0,2,1], // 對應 STORE_TYPES 索引，預設每邊各掛一枚飛彈+副油箱
+  armed: false,
+};
+const UFC = {
+  page: 'steerpt',
+  stptIndex: 0,
+  scratchpad: '',
+  scratchError: false,
+};
+
+function saveStptToStorage(){
+  try{ localStorage.setItem('f_steerpoints_v1', JSON.stringify(STPT)); }catch(e){}
+}
+function loadStptFromStorage(){
+  try{
+    const raw = localStorage.getItem('f_steerpoints_v1');
+    if(!raw) return;
+    const parsed = JSON.parse(raw);
+    if(parsed && Array.isArray(parsed.points)){
+      STPT.points = parsed.points;
+      STPT.activeIndex = Number.isInteger(parsed.activeIndex) ? parsed.activeIndex : 0;
+    }
+  }catch(e){}
+}
+function saveStoresToStorage(){
+  try{ localStorage.setItem('f_stores_v1', JSON.stringify(STORES)); }catch(e){}
+}
+function loadStoresFromStorage(){
+  try{
+    const raw = localStorage.getItem('f_stores_v1');
+    if(!raw) return;
+    const parsed = JSON.parse(raw);
+    if(parsed){ Object.assign(STORES, parsed); }
+  }catch(e){}
+}
+
+function parseStptEntry(str){
+  const parts = str.split('/');
+  if(parts.length < 2) return null;
+  const lat = parseFloat(parts[0]);
+  const lon = parseFloat(parts[1]);
+  if(!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+  if(!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+  let elev = null;
+  if(parts[2] !== undefined && parts[2] !== ''){
+    elev = parseFloat(parts[2]);
+    if(!Number.isFinite(elev)) return null;
+  }
+  return { lat, lon, elev };
+}
+
+function ufcSetError(msg){
+  UFC.scratchpad = msg;
+  UFC.scratchError = true;
+  renderUfc();
+}
+function ufcCharPress(ch){
+  if(UFC.scratchError){ UFC.scratchpad=''; UFC.scratchError=false; }
+  if(UFC.scratchpad.length >= 20) return;
+  UFC.scratchpad += ch;
+  renderUfc();
+}
+function ufcClr(){
+  if(UFC.scratchError){ UFC.scratchpad=''; UFC.scratchError=false; }
+  else UFC.scratchpad = UFC.scratchpad.slice(0,-1);
+  renderUfc();
+}
+function ufcPlusMinus(){
+  if(UFC.scratchError){ UFC.scratchpad=''; UFC.scratchError=false; }
+  UFC.scratchpad = UFC.scratchpad.startsWith('-') ? UFC.scratchpad.slice(1) : '-'+UFC.scratchpad;
+  renderUfc();
+}
+
+function ufcFnPress(name){
+  if(name==='steerpt'){ UFC.page='steerpt'; renderUfc(); return; }
+  if(name==='stores'){ UFC.page='stores'; renderUfc(); return; }
+  if(name==='up'){ UFC.stptIndex = Math.max(0, UFC.stptIndex-1); UFC.scratchpad=''; UFC.scratchError=false; renderUfc(); return; }
+  if(name==='dn'){ UFC.stptIndex = Math.min(8, UFC.stptIndex+1); UFC.scratchpad=''; UFC.scratchError=false; renderUfc(); return; }
+}
+
+// OS1/OS2（左）＝ 上一個/下一個航點；OS3 ＝ MARK（用目前 GPS 位置寫入）；OS4 ＝ ENT（提交暫存列）
+function ufcOsPress(os){
+  if(UFC.page !== 'steerpt') return;
+  const idx = UFC.stptIndex;
+  if(os===1){ ufcFnPress('up'); return; }
+  if(os===2){ ufcFnPress('dn'); return; }
+  if(os===3){
+    if(STATE.lat==null){ ufcSetError(t('無 GPS 定位','NO GPS FIX')); return; }
+    STPT.points[idx] = { id:Date.now(), name:String(idx+1).padStart(2,'0'), lat:STATE.lat, lon:STATE.lon, elev:Math.round(STATE.altitudeFt) };
+    saveStptToStorage(); updateStptOnMap(); renderUfc();
+    return;
+  }
+  if(os===4){
+    if(UFC.scratchpad.trim()===''){
+      const w = STPT.points[idx];
+      if(w) UFC.scratchpad = `${w.lat.toFixed(4)}/${w.lon.toFixed(4)}${w.elev!=null?'/'+Math.round(w.elev):''}`;
+      renderUfc();
+      return;
+    }
+    const parsed = parseStptEntry(UFC.scratchpad);
+    if(!parsed){ ufcSetError(t('格式錯誤','FORMAT ERROR')); return; }
+    STPT.points[idx] = { id:Date.now(), name:String(idx+1).padStart(2,'0'), ...parsed };
+    UFC.scratchpad = '';
+    saveStptToStorage(); updateStptOnMap(); renderUfc();
+  }
+}
+
+function renderUfc(){
+  const isStores = UFC.page === 'stores';
+  document.getElementById('ded-page-steerpt').style.display = isStores ? 'none' : 'block';
+  document.getElementById('ded-page-stores').style.display = isStores ? 'block' : 'none';
+  document.querySelectorAll('#ufc-fnrow [data-fn]').forEach(b=>{
+    b.classList.toggle('active', b.dataset.fn===UFC.page);
+  });
+
+  if(!isStores){
+    const idx = UFC.stptIndex;
+    const w = STPT.points[idx];
+    document.getElementById('ded-l1').textContent = `STPT ${String(idx+1).padStart(2,'0')}`;
+    if(w){
+      const latTxt = (w.lat>=0?'N ':'S ')+Math.abs(w.lat).toFixed(4);
+      const lonTxt = (w.lon>=0?'E ':'W ')+Math.abs(w.lon).toFixed(4);
+      document.getElementById('ded-l2').textContent = latTxt;
+      document.getElementById('ded-l3').textContent = lonTxt + (w.elev!=null ? `  ${Math.round(w.elev)}FT` : '');
+      STPT.activeIndex = idx;
+      if(STATE.lat != null){
+        const brg = bearingDeg(STATE.lat, STATE.lon, w.lat, w.lon);
+        const rng = haversineNm(STATE.lat, STATE.lon, w.lat, w.lon);
+        document.getElementById('ded-l4').textContent = `BRG ${String(Math.round(brg)).padStart(3,'0')}° RNG ${rng.toFixed(1)}NM`;
+      } else {
+        document.getElementById('ded-l4').textContent = t('BRG ---° RNG ---NM','BRG ---° RNG ---NM');
+      }
+    } else {
+      document.getElementById('ded-l2').textContent = t('N ----.----（未設定）','N ----.---- (EMPTY)');
+      document.getElementById('ded-l3').textContent = t('E ----.----','E ----.----');
+      document.getElementById('ded-l4').textContent = 'BRG ---° RNG ---NM';
+    }
+  } else {
+    STORES.loadout.forEach((typeIdx,i)=>{
+      const btn = document.getElementById('sta'+(i+1));
+      if(btn) btn.innerHTML = `STA${i+1}<br><span>${STORE_TYPES[typeIdx]}</span>`;
+    });
+    const armBtn = document.getElementById('arm-switch');
+    armBtn.textContent = STORES.armed ? t('已解保','ARM') : t('保險','SAFE');
+    armBtn.className = STORES.armed ? 'armed' : 'safe';
+  }
+
+  const scEl = document.getElementById('ded-scratch');
+  scEl.textContent = UFC.scratchpad || ' ';
+  scEl.classList.toggle('err', UFC.scratchError);
+}
+
+function initUfc(){
+  document.querySelectorAll('#ufc-numpad [data-ch]').forEach(b=>{
+    b.addEventListener('click', ()=>ufcCharPress(b.dataset.ch));
+  });
+  document.getElementById('ufc-pm').addEventListener('click', ufcPlusMinus);
+  document.getElementById('ufc-clr').addEventListener('click', ufcClr);
+  document.getElementById('ufc-ent').addEventListener('click', ()=>ufcOsPress(4));
+
+  document.querySelectorAll('#ufc-fnrow [data-fn]').forEach(b=>{
+    b.addEventListener('click', ()=>ufcFnPress(b.dataset.fn));
+  });
+
+  document.getElementById('os1').addEventListener('click', ()=>ufcOsPress(1));
+  document.getElementById('os2').addEventListener('click', ()=>ufcOsPress(2));
+  document.getElementById('os3').addEventListener('click', ()=>ufcOsPress(3));
+  document.getElementById('os4').addEventListener('click', ()=>ufcOsPress(4));
+
+  for(let i=1;i<=5;i++){
+    document.getElementById('sta'+i).addEventListener('click', ()=>{
+      STORES.loadout[i-1] = (STORES.loadout[i-1]+1) % STORE_TYPES.length;
+      saveStoresToStorage(); renderUfc();
+    });
+  }
+  document.getElementById('arm-switch').addEventListener('click', ()=>{
+    STORES.armed = !STORES.armed;
+    saveStoresToStorage(); renderUfc();
+  });
+
+  renderUfc();
+  window.addEventListener('resize', fitUfcToPanel);
+}
+
+// ═══════════════════════════════════════════════
+// About modal
+// ═══════════════════════════════════════════════
+function initAboutModal(){
+  const modal = document.getElementById('about-modal');
+  document.getElementById('about-toggle').addEventListener('click', ()=>{ modal.style.display = 'flex'; });
+  document.getElementById('about-close').addEventListener('click', ()=>{ modal.style.display = 'none'; });
+  modal.addEventListener('click', (e)=>{ if(e.target === modal) modal.style.display = 'none'; });
+}
+
+// ═══════════════════════════════════════════════
+// L. 啟動
+// ═══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', ()=>{
+  setupHudCanvas();
+  setupEngCanvas();
+  initTsdMap();
+  initSensors();
+  requestAnimationFrame(renderLoop);
+
+  loadStptFromStorage();
+  loadStoresFromStorage();
+  updateStptOnMap();
+  initUfc();
+  initAboutModal();
+  initHudCamControls();
+
+  document.querySelectorAll('#left-tab-bar .ftab').forEach(b=>{
+    b.addEventListener('click', ()=>switchLeftTab(b.dataset.tab));
+  });
+  document.querySelectorAll('#right-tab-bar .ftab').forEach(b=>{
+    b.addEventListener('click', ()=>switchRightTab(b.dataset.tab));
+  });
+});
+</script>
+</body>
+</html>
