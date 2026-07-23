@@ -2,7 +2,10 @@
 
 用手機的 GPS 與方向感應器，做出一套航空風格的飛行儀表板 —— 平常開車的時候打開，螢幕上就是姿態儀、速度帶、高度帶、飛行計畫，感覺像是自己坐在駕駛艙裡飛向某個地方。
 
-單一 `index.html` 檔案，不需要安裝、不需要建置工具，用瀏覽器打開就能跑。
+Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需要建置工具，用瀏覽器打開就能跑：
+
+- **`index.html`** — 民航機風格（G1000/A320neo）
+- **`fighter.html`** — 戰機風格（HUD/UFC），兩邊互不影響，狀態列都有按鈕可以互跳
 
 ## 為什麼做這個
 
@@ -10,40 +13,58 @@
 
 於是我做了這個儀表板。每次開車的時候，看著螢幕上的姿態儀、速度表、飛行計畫，就好像自己真的坐在駕駛艙裡，朝著某個目的地飛去。這是我用自己的方式，完成這個夢想。
 
-（app 內按左上角 **ℹ ABOUT** 也看得到這段話，會跟著系統語言自動切換中/英文。）
+（app 內按左上角 **ℹ ABOUT** 也看得到這段話。）
 
-## 功能
+## 進入畫面
+
+打開 `index.html` 會先看到密碼鎖定畫面（四個綠色框框 + 綠色數字鍵盤），輸入 **6611** 才能進入。答對後會寫入 cookie，**6 小時內**免再輸入；右上角有 **⏻ LOGOUT** 按鈕可以隨時登出、清掉這個 cookie。
+
+## `index.html` 功能（民航版）
 
 - **PFD**：A321neo 風格姿態儀（直長圓角球體）、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`），沒有感應器或訊號時會自動切換模擬模式。
 - **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
-- **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。
+- **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
 - **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達與紅外線衛星雲圖。
 - **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／EWD／NAV／WX RADAR／MCDU 全部轉成暗紅色調。
 - **中英文切換**：自動偵測系統語言（`navigator.language`），中文系統顯示中文，其餘一律英文。
 
+## `fighter.html` 功能（戰機版）
+
+固定英文介面，跟民航版共用同一套 GPS/感應器邏輯，但畫面全部改成戰機風格：
+
+- **HUD**：黑底綠色單色向量符號（俯仰刻度、速度向量、G 錶、AOA），可以開啟**手機鏡頭透視模式**（📷 按鈕），把即時鏡頭畫面當「透明玻璃」，HUD 符號疊在真實畫面上。
+- **引擎資訊條**：RPM% / FTIT / 油量，跟著模擬飛行階段（平飛/轉彎/爬升）連動。
+- **UFC**：仿真實 Up-Front Control 面板，暫存列 + OS1-OS4 選擇鍵輸入航點（STEERPT），可以用 MARK 直接用目前 GPS 位置寫入，也能手動打經緯度。
+- **STORES**：火控/掛載頁，5 個掛載點可點選循環切換掛載類型，MASTER ARM 保險/解保開關。
+- **TSD**：綠色單色戰術地圖，航點用菱形標記。
+- **RDR**：搜索雷達風格，同樣接 RainViewer 真實降雨雷達資料，PPI 掃描畫面。
+
 ## 怎麼跑
 
-直接用瀏覽器開啟 `index.html` 即可。
+直接用瀏覽器開啟 `index.html`（或 `fighter.html`）即可，密碼是 `6611`。
 
-- GPS／方向感應器需要 **HTTPS**（或 `localhost`）才能使用，用 `file://` 開啟或非 HTTPS 網域會跳出警告，且瀏覽器可能拒絕授權。
+- GPS／方向感應器（／相機，戰機版限定）需要 **HTTPS**（或 `localhost`）才能使用，用 `file://` 開啟或非 HTTPS 網域會跳出警告，且瀏覽器可能拒絕授權。
 - iOS 需要額外跳出授權彈窗才能存取陀螺儀方向資料。
 - 沒有 GPS 訊號時，5 秒後會自動切換成模擬飛行模式（畫面右上角會顯示 `SIM MODE`）。
+- 密碼鎖定用的 cookie 在純 `file://` 開啟時，部分瀏覽器可能不會儲存；部署到有 HTTPS 網址的地方才能穩定運作。
 
-若要部署到手機上長期使用（例如放在車上當儀表板），建議架在有 HTTPS 的靜態網站服務上（GitHub Pages、Netlify、Vercel 都可以直接丟這個檔案）。
+若要部署到手機上長期使用（例如放在車上當儀表板），建議架在有 HTTPS 的靜態網站服務上（GitHub Pages、Netlify、Vercel 都可以直接丟這兩個檔案）。部署好之後，手機瀏覽器選單裡的「加到主畫面 / 安裝應用程式」可以把它變成一個獨立圖示的類 app 體驗，不需要另外包 APK。
 
 ## 技術
 
-- 純 HTML / CSS / JavaScript，沒有任何建置流程或框架
+- 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
 - [Leaflet.js](https://leafletjs.com/)：地圖圖層
 - [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚
-- Web API：`Geolocation`、`DeviceOrientationEvent`
-- `localStorage`：保存飛行計畫、PERF 設定、夜間模式偏好
+- [Natural Earth](https://www.naturalearthdata.com/) 110m 海岸線資料：離線地圖框線（`index.html` 內嵌，簡化到 0.1 度精度）
+- Web API：`Geolocation`、`DeviceOrientationEvent`、`MediaDevices.getUserMedia`（戰機版鏡頭 HUD）
+- `localStorage` / `document.cookie`：保存飛行計畫、PERF 設定、夜間模式偏好、密碼鎖定狀態
 
 ## 注意事項
 
-- 油耗、風向等數據皆為**概略模擬估算**，不是實際車輛或氣象數據。
-- MCDU／PERF 頁面的效能估算數字僅供模擬顯示用途。
+- 油耗、引擎、風向等數據皆為**概略模擬估算**，不是實際車輛、飛機或氣象數據。
+- MCDU／PERF、STORES／MASTER ARM 頁面純視覺展示，沒有真實效能計算或武器邏輯。
+- 密碼鎖定是簡單的前端門檻（防隨手誤觸/借看用），不是真正的安全機制，程式碼跟密碼都在前端看得到。
 
 ---
 
@@ -51,10 +72,17 @@
 
 A phone-sensor-powered, aviation-style flight instrument dashboard — open it while driving and the screen shows an attitude indicator, speed/altitude tapes, and a flight plan, like sitting in a cockpit heading somewhere.
 
-Single `index.html` file, no build step, no install — just open it in a browser.
+Two fully independent, single-file apps in this repo, no build step, no install:
+
+- **`index.html`** — civilian G1000/A320neo style
+- **`fighter.html`** — military HUD/UFC style, English-only, cross-linked from the civilian dashboard's status bar
 
 **Why**: I've always loved flying, but too many things in real life stood between me and actually becoming a pilot — training costs, regulations, medical requirements, time and opportunity. So I built this dashboard instead. Every drive becomes a flight.
 
-**Features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map, RainViewer-powered WX radar, a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+**Entry**: `index.html` opens to a PIN lock screen (four green boxes, green keypad) — code is **6611**. A correct entry sets a cookie that skips the lock screen for **6 hours**; a **⏻ LOGOUT** button in the top-right clears it.
 
-Just open `index.html`. GPS/orientation sensors require HTTPS (or `localhost`); without a GPS fix it falls back to a simulated flight after 5 seconds.
+**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+
+**Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
+
+Just open `index.html` or `fighter.html`. GPS/orientation/camera sensors require HTTPS (or `localhost`); without a GPS fix it falls back to a simulated flight after 5 seconds. For long-term phone use, host it somewhere with HTTPS (GitHub Pages, Netlify, Vercel) and use "Add to Home Screen" for an app-like experience — no APK packaging needed.
