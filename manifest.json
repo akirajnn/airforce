@@ -1,4 +1,5 @@
 {
+  "id": "./index.html",
   "name": "G1000 飛控儀表板",
   "short_name": "G1000 PFD",
   "description": "手機 GPS/方向感應器驅動的民航風格飛行儀表板",
@@ -9,8 +10,13 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "lang": "zh-TW",
+  "categories": ["navigation", "travel", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/screenshot-index-wide.png", "sizes": "1352x739", "type": "image/png", "form_factor": "wide", "label": "PFD/EWD dashboard view" }
   ]
 }

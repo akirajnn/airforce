@@ -1,4 +1,5 @@
 {
+  "id": "./fighter.html",
   "name": "VIPER HUD",
   "short_name": "Fighter HUD",
   "description": "Phone GPS/orientation-driven fighter-jet style HUD dashboard",
@@ -9,8 +10,13 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "lang": "en",
+  "categories": ["entertainment", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon-fighter-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icons/icon-fighter-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/screenshot-fighter-wide.png", "sizes": "1352x739", "type": "image/png", "form_factor": "wide", "label": "HUD view" }
   ]
 }
