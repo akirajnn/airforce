@@ -51,6 +51,17 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 若要部署到手機上長期使用（例如放在車上當儀表板），建議架在有 HTTPS 的靜態網站服務上（GitHub Pages、Netlify、Vercel 都可以直接丟這兩個檔案）。部署好之後，手機瀏覽器選單裡的「加到主畫面 / 安裝應用程式」可以把它變成一個獨立圖示的類 app 體驗，不需要另外包 APK。
 
+### 安裝到車機（副廠 Android 主機）
+
+兩個檔案都已經是可安裝的 PWA（各自有獨立的 `manifest.json` / `manifest-fighter.json` 和圖示、`sw.js`）。如果車機內建瀏覽器選單沒有「加到主畫面」這個功能（很多副廠 Android 車機的精簡瀏覽器都沒有），可以改用 [PWA Builder](https://www.pwabuilder.com) 包成 Android APK 直接安裝：
+
+1. 網站部署好 HTTPS 網址後，到 pwabuilder.com 分別貼 `index.html`／`fighter.html` 的網址（兩個 manifest 各自獨立，需要各跑一次）
+2. 選 **Android** 平台，產生 TWA（Trusted Web Activity）安裝包並下載簽名 APK
+3. 若要全螢幕、不顯示網址列，需在網站根目錄放 `/.well-known/assetlinks.json` 做網域驗證
+4. 把 APK 用隨身碟拷進車機、由內建檔案管理員安裝（需開啟「安裝未知來源」），或用 `adb install` 安裝
+
+注意：車機通常沒有加速度計／磁力計，`deviceorientation` 抓不到資料時姿態儀會自動掉進模擬飛行模式；GPS 定位則只要車機有內建 GPS 晶片並接到 Android 定位服務，通常可以正常運作。
+
 ## 技術
 
 - 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
@@ -86,3 +97,14 @@ Two fully independent, single-file apps in this repo, no build step, no install:
 **Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
 
 Just open `index.html` or `fighter.html`. GPS/orientation/camera sensors require HTTPS (or `localhost`); without a GPS fix it falls back to a simulated flight after 5 seconds. For long-term phone use, host it somewhere with HTTPS (GitHub Pages, Netlify, Vercel) and use "Add to Home Screen" for an app-like experience — no APK packaging needed.
+
+### Installing on a car head unit (aftermarket Android)
+
+Both apps are already installable PWAs (separate `manifest.json` / `manifest-fighter.json`, icons, and `sw.js`). If your head unit's built-in browser has no "Add to Home Screen" option (common on stripped-down aftermarket Android units), use [PWA Builder](https://www.pwabuilder.com) to package each as an Android APK instead:
+
+1. Once deployed over HTTPS, paste the `index.html`/`fighter.html` URL into pwabuilder.com (once per manifest)
+2. Pick **Android**, generate a TWA (Trusted Web Activity) package, and download the signed APK
+3. For a full-screen app look with no address bar, publish `/.well-known/assetlinks.json` for Digital Asset Links verification
+4. Sideload the APK via USB drive + the file manager (enable "install unknown apps"), or `adb install`
+
+Note: most head units lack accelerometer/magnetometer hardware, so `deviceorientation` won't get real data and the attitude indicator falls back to simulated flight automatically; GPS positioning should work normally as long as the unit has a GPS chip wired into Android's location service.
