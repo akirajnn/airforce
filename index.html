@@ -797,6 +797,8 @@ const STATE = {
   fuelFlowLph:0, fuelFlowL100:0,
   tripDistKm:0, tripFuelL:0, avgL100:0,
   _fuelLastTs:null,
+  // 無陀螺儀時，用 GPS 航向變化模擬坡度（見 updateHeadingFallback）
+  _hdgFbLastTs:null,
 };
 
 const MAP = {
@@ -823,9 +825,24 @@ function enableSimMode(){
   SIM.lon = STATE.lon || 121.5637;
 }
 
-function enableSimOrientation(){
-  if(STATE.orientationAvailable) return;
-  // 用 gpsCourse 作為航向，加上輕微的餘弦震盪
+// 沒有陀螺儀（例如車機沒有加速度計/磁力計）時，用 GPS 航向模擬姿態：
+// 航向持續往同一方向轉，坡度就漸漸加大；沒在轉的時候自動收斂回 0（平飛）。
+function updateHeadingFallback(ts){
+  if(STATE.orientationAvailable || STATE.simMode) return;
+  if(STATE.gpsCourse == null) return;
+
+  const dt = STATE._hdgFbLastTs==null ? 0 : Math.min((ts - STATE._hdgFbLastTs)/1000, 0.5);
+  STATE._hdgFbLastTs = ts;
+  if(dt <= 0) return;
+
+  const prevHdg = STATE.heading;
+  STATE.heading = lerpAngle(STATE.heading, STATE.gpsCourse, 0.15);
+
+  const turnRate = (((STATE.heading - prevHdg) + 540) % 360 - 180) / dt; // deg/s
+  const DEADBAND = 2;   // 濾掉 GPS 航向本身的雜訊，避免直線行駛時誤判成轉彎
+  const MAX_BANK = 22;  // 模擬坡度上限
+  const targetRoll = Math.abs(turnRate) > DEADBAND ? Math.sign(turnRate) * MAX_BANK : 0;
+  STATE.roll = lerp(STATE.roll, targetRoll, 0.06); // 轉越久越貼近目標坡度，停止轉向後自動回正
 }
 
 function updateSimulation(ts){
@@ -897,8 +914,7 @@ function initSensors(){
 
   // 5秒後無GPS → 模擬
   setTimeout(()=>{ if(STATE.lat===null) enableSimMode(); }, 5000);
-  // 3秒後無陀螺儀 → 標記
-  setTimeout(()=>{ if(!STATE.orientationAvailable) enableSimOrientation(); }, 3000);
+  // 沒有陀螺儀時，姿態改由 updateHeadingFallback()（每幀執行）用 GPS 航向模擬
 }
 
 function startOrientation(){
@@ -995,7 +1011,7 @@ function initMap(){
   const startLon = STATE.lon || 121.5637;
 
   MAP.instance = L.map('map-container',{
-    center:[startLat, startLon], zoom:13,
+    center:[startLat, startLon], zoom:16, // 開車時預設再拉近一點，原本 13 太遠
     zoomControl:false, attributionControl:false,
   });
 
@@ -1854,6 +1870,7 @@ function drawEwdDial(ex,ey,es, cx,cy,r, label, value, vMin, vMax, unit, fmt){
 // ═══════════════════════════════════════════════
 function renderLoop(ts){
   if(STATE.simMode) updateSimulation(ts);
+  updateHeadingFallback(ts);
   STATE.lastFrameTs = ts;
   updateCarFuelModel(ts);
 

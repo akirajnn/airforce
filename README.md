@@ -21,7 +21,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 ## `index.html` 功能（民航版）
 
-- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`），沒有感應器或訊號時會自動切換模擬模式。
+- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`）。沒有方向感應器時，坡度改用 GPS 航向變化模擬（轉彎越久越傾斜，停止轉向自動回正）；完全沒有 GPS 訊號時才會切換成整套模擬飛行模式。
 - **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
 - **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
@@ -61,7 +61,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 3. 若要全螢幕、不顯示網址列，需在網站根目錄放 `/.well-known/assetlinks.json` 做網域驗證
 4. 把 APK 用隨身碟拷進車機、由內建檔案管理員安裝（需開啟「安裝未知來源」），或用 `adb install` 安裝
 
-注意：車機通常沒有加速度計／磁力計，`deviceorientation` 抓不到資料時姿態儀會自動掉進模擬飛行模式；GPS 定位則只要車機有內建 GPS 晶片並接到 Android 定位服務，通常可以正常運作。
+注意：車機通常沒有加速度計／磁力計，`deviceorientation` 抓不到資料時，姿態儀改用 GPS 航向變化模擬坡度（持續同方向轉彎會逐漸傾斜，停止轉向後自動回正），俯仰則維持水平；GPS 定位本身只要車機有內建 GPS 晶片並接到 Android 定位服務，通常可以正常運作。
 
 ## 技術
 
@@ -124,4 +124,4 @@ Both apps are already installable PWAs (separate `manifest.json` / `manifest-fig
 3. For a full-screen app look with no address bar, publish `/.well-known/assetlinks.json` for Digital Asset Links verification
 4. Sideload the APK via USB drive + the file manager (enable "install unknown apps"), or `adb install`
 
-Note: most head units lack accelerometer/magnetometer hardware, so `deviceorientation` won't get real data and the attitude indicator falls back to simulated flight automatically; GPS positioning should work normally as long as the unit has a GPS chip wired into Android's location service.
+Note: most head units lack accelerometer/magnetometer hardware, so `deviceorientation` won't get real data — the attitude indicator instead simulates bank angle from GPS heading changes (holding a turn banks it further, releasing the turn levels it back out automatically), while pitch stays level. GPS positioning should work normally as long as the unit has a GPS chip wired into Android's location service.
