@@ -21,12 +21,13 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 ## `index.html` 功能（民航版）
 
-- **PFD**：A321neo 風格姿態儀（直長圓角球體）、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`），沒有感應器或訊號時會自動切換模擬模式。
+- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`），沒有感應器或訊號時會自動切換模擬模式。
 - **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
 - **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
 - **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達與紅外線衛星雲圖。
-- **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／EWD／NAV／WX RADAR／MCDU 全部轉成暗紅色調。
+- **TRAFFIC**：360° PPI 雷達樣式，顯示附近飛機（黃色回波，含旋轉掃描動畫），資料來源 [airplanes.live](https://airplanes.live/) 免費 ADS-B 聚合 API，僅供參考，涵蓋率視 ADS-B 回報範圍而定。
+- **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／EWD／NAV／WX RADAR／TRAFFIC／MCDU 全部轉成暗紅色調。
 - **中英文切換**：自動偵測系統語言（`navigator.language`），中文系統顯示中文，其餘一律英文。
 
 ## `fighter.html` 功能（戰機版）
@@ -67,6 +68,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
 - [Leaflet.js](https://leafletjs.com/)：地圖圖層
 - [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚
+- [airplanes.live API](https://airplanes.live/api-guide/)：附近飛機 ADS-B 即時位置（TRAFFIC 頁面）
 - [Natural Earth](https://www.naturalearthdata.com/) 110m 海岸線資料：離線地圖框線（`index.html` 內嵌，簡化到 0.1 度精度）
 - Web API：`Geolocation`、`DeviceOrientationEvent`、`MediaDevices.getUserMedia`（戰機版鏡頭 HUD）
 - `localStorage` / `document.cookie`：保存飛行計畫、PERF 設定、夜間模式偏好、密碼鎖定狀態
@@ -76,6 +78,21 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - 油耗、引擎、風向等數據皆為**概略模擬估算**，不是實際車輛、飛機或氣象數據。
 - MCDU／PERF、STORES／MASTER ARM 頁面純視覺展示，沒有真實效能計算或武器邏輯。
 - 密碼鎖定是簡單的前端門檻（防隨手誤觸/借看用），不是真正的安全機制，程式碼跟密碼都在前端看得到。
+
+## 致謝與資料來源
+
+這個專案能跑起來，全部靠底下這些免費、公開的地圖／資料／工具，在此由衷感謝：
+
+- **[Leaflet.js](https://leafletjs.com/)** — 全部地圖圖層（NAV／WX RADAR／TRAFFIC／TSD／RDR）都是用這套輕量地圖庫畫出來的。
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)** — NAV 頁面的底圖圖磚，也是 CARTO 底圖背後的地理資料來源。© OpenStreetMap contributors。
+- **[CARTO](https://carto.com/basemaps)** — WX RADAR／TRAFFIC／TSD／RDR 用的暗色（dark_nolabels）與海岸線/地名（voyager_labels_only）底圖圖磚。
+- **[RainViewer](https://www.rainviewer.com/)** — WX RADAR、`fighter.html` RDR 頁面用的即時降雨雷達與紅外線衛星雲圖資料。
+- **[airplanes.live](https://airplanes.live/)** — TRAFFIC 頁面附近飛機的即時 ADS-B 回報資料，由社群志願者的接收站台餵入、免費公開查詢，也歡迎大家去贊助/加入他們的接收站網路。
+- **[Natural Earth](https://www.naturalearthdata.com/)** — 離線地圖用的 110m 世界海岸線資料，簡化後內嵌在 `index.html` 裡。
+- **[Google Fonts — Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono)** — 介面上看到的等寬字型。
+- **[PWA Builder](https://www.pwabuilder.com)** — 把這兩個網頁包裝成可安裝 Android APK 用的工具。
+
+以上資料與服務都是各自專案的免費／公開資源，本專案僅作個人非商業用途使用，實際資料授權與使用條款請以各專案官方頁面為準。
 
 ---
 
@@ -92,7 +109,7 @@ Two fully independent, single-file apps in this repo, no build step, no install:
 
 **Entry**: `index.html` opens to a PIN lock screen (four green boxes, green keypad) — code is **6611**. A correct entry sets a cookie that skips the lock screen for **6 hours**; a **⏻ LOGOUT** button in the top-right clears it.
 
-**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a 360° PPI TRAFFIC page showing nearby aircraft via the [airplanes.live](https://airplanes.live/) ADS-B API, a one-tap night/red-light mode, and automatic zh/en switching based on system language.
 
 **Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
 
