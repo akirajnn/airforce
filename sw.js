@@ -1,4 +1,4 @@
-const CACHE_NAME = 'g1000-shell-v2';
+const CACHE_NAME = 'g1000-shell-v3';
 const SHELL_ASSETS = [
   'index.html',
   'fighter.html',

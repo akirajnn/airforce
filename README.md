@@ -25,7 +25,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
 - **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
-- **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達與紅外線衛星雲圖。
+- **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達（Universal Blue 官方色階）與紅外線衛星雲圖（灰階原圖用 CSS 濾鏡染成青色，跟座艙色調一致）。新的雷達圖載入完成才淡入替換舊圖，換張時不會閃空白。RainViewer 的衛星雲圖偶爾會整批沒有資料，這時標題列會顯示 `NO SAT DATA`，等上游恢復就會自動出現。
 - **TRAFFIC**：360° PPI 雷達樣式，顯示附近飛機（黃色回波，含旋轉掃描動畫），資料來源 [airplanes.live](https://airplanes.live/) 免費 ADS-B 聚合 API，僅供參考，涵蓋率視 ADS-B 回報範圍而定。
 - **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／EWD／NAV／WX RADAR／TRAFFIC／MCDU 全部轉成暗紅色調。
 - **中英文切換**：自動偵測系統語言（`navigator.language`），中文系統顯示中文，其餘一律英文。
@@ -67,7 +67,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 - 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
 - [Leaflet.js](https://leafletjs.com/)：地圖圖層
-- [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚
+- [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚（圖磚網址的 `512`／`256` 是圖檔解析度，Leaflet 的 `tileSize` 必須固定 256 才對得上它的 x/y/z 網格；雷達原生資料只到 zoom 7，再放大是拉伸）
 - [airplanes.live API](https://airplanes.live/api-guide/)：附近飛機 ADS-B 即時位置（TRAFFIC 頁面）
 - [Natural Earth](https://www.naturalearthdata.com/) 110m 海岸線資料：離線地圖框線（`index.html` 內嵌，簡化到 0.1 度精度）
 - Web API：`Geolocation`、`DeviceOrientationEvent`、`MediaDevices.getUserMedia`（戰機版鏡頭 HUD）
@@ -109,7 +109,7 @@ Two fully independent, single-file apps in this repo, no build step, no install:
 
 **Entry**: `index.html` opens to a PIN lock screen (four green boxes, green keypad) — code is **6611**. A correct entry sets a cookie that skips the lock screen for **6 hours**; a **⏻ LOGOUT** button in the top-right clears it.
 
-**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a 360° PPI TRAFFIC page showing nearby aircraft via the [airplanes.live](https://airplanes.live/) ADS-B API, a synthesized chime that sounds once past 65 km/h and once past 100 km/h (toggleable via the **🔊 SOUND** button, handy in traffic), a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), a RainViewer-powered WX radar (Universal Blue precipitation scheme plus a cyan-tinted IR satellite overlay, with cross-fading frame updates), a 360° PPI TRAFFIC page showing nearby aircraft via the [airplanes.live](https://airplanes.live/) ADS-B API, a synthesized chime that sounds once past 65 km/h and once past 100 km/h (toggleable via the **🔊 SOUND** button, handy in traffic), a one-tap night/red-light mode, and automatic zh/en switching based on system language.
 
 **Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
 

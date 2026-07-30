@@ -2198,14 +2198,16 @@ function setWxSatStatus(msg){
 
 function addSatLayer(frame){
   if(WXMAP.satLayer) WXMAP.instance.removeLayer(WXMAP.satLayer);
-  // 紅外線衛星：雲頂越冷（越高）越亮白，放在 satPane 無濾鏡
+  // 紅外線衛星：雲頂越冷（越高）越亮白，放在 satPane（套青色濾鏡）
+  // tileSize 同樣必須是 256，理由見 addRadarLayer 的註解
+  const imgSize = window.devicePixelRatio >= 2 ? 512 : 256;
   WXMAP.satLayer = L.tileLayer(
-    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/0/0_0.png`,
+    `https://tilecache.rainviewer.com${frame.path}/${imgSize}/{z}/{x}/{y}/0/0_0.png`,
     {
       opacity: 0.75,
-      tileSize: 512,
-      zoomOffset: 0,
-      maxZoom: 9,
+      tileSize: 256,
+      maxNativeZoom: 6,  // 紅外線衛星解析度比雷達粗，超過就拉伸（無資料可實測，取保守值）
+      maxZoom: 12,
       pane: 'satPane',
     }
   ).addTo(WXMAP.instance);
@@ -2213,18 +2215,35 @@ function addSatLayer(frame){
 }
 
 function addRadarLayer(frame){
-  if(WXMAP.radarLayer) WXMAP.instance.removeLayer(WXMAP.radarLayer);
   // 放在 radarPane（獨立面板，無濾鏡），保留原始降水色
-  WXMAP.radarLayer = L.tileLayer(
-    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/4/1_1.png`,
+  // 色階用 2（Universal Blue）—— RainViewer 官方文件與官方範例唯一背書、持續支援的色階
+  const oldLayer = WXMAP.radarLayer;
+
+  // 網址裡的 512/256 是「圖檔解析度」，高 DPI 螢幕才抓 512 讓畫面銳利（官方範例作法）；
+  // Leaflet 的 tileSize 必須固定 256，因為 RainViewer 的 x/y/z 是標準 256 網格。
+  // （設成 512 會讓 Leaflet 用 z-1 的網格算 x/y 卻照送 z，座標錯開一級 → 一律回空白圖磚）
+  const imgSize = window.devicePixelRatio >= 2 ? 512 : 256;
+
+  // 做法參考 RainViewer 官方範例：新圖層先幾乎透明載入，等圖磚全部到齊（load 事件）
+  // 才淡入、同時把舊圖層移除，避免每 5 分鐘換下一張時中間閃一下空白/白圖
+  const newLayer = L.tileLayer(
+    `https://tilecache.rainviewer.com${frame.path}/${imgSize}/{z}/{x}/{y}/2/1_1.png`,
     {
-      opacity: 0.92,
-      tileSize: 512,
-      zoomOffset: 0,
+      opacity: 0.001,
+      tileSize: 256,
+      maxNativeZoom: 7,  // RainViewer 雷達原生資料只到 z7，再放大就改用拉伸而不是抓空白圖磚
       maxZoom: 12,
       pane: 'radarPane',
     }
-  ).addTo(WXMAP.instance);
+  );
+  newLayer.on('load', ()=>{
+    // 淡入目標透明度跟 MODE 按鈕（WX/COMBO/MAP）算法一致，避免載入中途切 MODE 被蓋回預設值
+    const op = WX_STATE.wxMode==='MAP' ? 0 : WX_STATE.wxMode==='COMBO' ? 0.55 : 0.88;
+    newLayer.setOpacity(op);
+    if(oldLayer) WXMAP.instance.removeLayer(oldLayer);
+  });
+  newLayer.addTo(WXMAP.instance);
+  WXMAP.radarLayer = newLayer;
 
   // 更新時間戳顯示
   const d = new Date(frame.time * 1000);
