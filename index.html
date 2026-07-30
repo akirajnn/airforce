@@ -2109,6 +2109,10 @@ async function initWxIfNeeded(){
   WXMAP.instance.createPane('satPane');
   WXMAP.instance.getPane('satPane').style.zIndex = 250;
   WXMAP.instance.getPane('satPane').style.pointerEvents = 'none';
+  // RainViewer 紅外線衛星圖本身是灰階（雲頂越冷越亮白），沒有官方色階可選，
+  // 用跟底圖/等高線同一招（sepia 去色後 hue-rotate 重新上色）套青色，跟座艙其他頁面色調一致
+  WXMAP.instance.getPane('satPane').style.filter =
+    'sepia(1) hue-rotate(150deg) saturate(8) brightness(1.05) contrast(1.15)';
 
   // ── 降水雷達面板 (z:350) ──
   WXMAP.instance.createPane('radarPane');
