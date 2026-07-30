@@ -32,13 +32,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--whi
   display:flex;align-items:center;padding:0 8px;gap:10px;
   font-size:11px;z-index:1000;
 }
-#night-toggle,#about-toggle,#fighter-link{
+#night-toggle,#about-toggle,#fighter-link,#sound-toggle{
   background:#111;border:1px solid #444;color:#999;
   font-family:var(--font);font-size:10px;padding:2px 7px;
   border-radius:3px;cursor:pointer;letter-spacing:0.5px;text-decoration:none;
 }
-#night-toggle:hover,#about-toggle:hover,#fighter-link:hover{border-color:#666;color:#ddd}
+#night-toggle:hover,#about-toggle:hover,#fighter-link:hover,#sound-toggle:hover{border-color:#666;color:#ddd}
 #night-toggle.active{background:#3a1010;border-color:#a03030;color:#ff7a7a}
+#sound-toggle.muted{background:#3a2a10;border-color:#a07030;color:#ffb74d}
 #about-modal{
   position:fixed;inset:0;background:rgba(0,0,0,0.85);
   display:none;align-items:center;justify-content:center;
@@ -416,6 +417,7 @@ body.night-mode{
   <a id="fighter-link" href="fighter.html" title="Fighter version">🛩 FIGHTER</a>
   <button id="about-toggle" title="About">ℹ ABOUT</button>
   <button id="night-toggle" title="夜間紅光模式">🌙 NIGHT</button>
+  <button id="sound-toggle" title="速度警示音（超過 65／100 km/h 各響一聲）">🔊 SOUND</button>
   <span class="gps-badge gps-none" id="gps-status">GPS: 無訊號</span>
   <span id="sim-badge">[SIM]</span>
   <span id="https-warn">⚠ 需要 HTTPS 才能使用感應器</span>
@@ -799,6 +801,10 @@ const STATE = {
   _fuelLastTs:null,
   // 無陀螺儀時，用 GPS 航向變化模擬坡度（見 updateHeadingFallback）
   _hdgFbLastTs:null,
+  _gpsCourseLast:null, _gpsCourseLastTs:null,
+  turnRateFiltered:0, // 低通濾波後的持續轉向率（deg/s），要連續幾筆 GPS 航向同方向轉才會累積，單次飄移不會觸發
+  // 速度警示音（見 updateSpeedAlerts）：超過門檻各響一聲，離開門檻一段餘裕後才重新武裝
+  soundEnabled:true, _spd65Armed:true, _spd100Armed:true,
 };
 
 const MAP = {
@@ -835,13 +841,21 @@ function updateHeadingFallback(ts){
   STATE._hdgFbLastTs = ts;
   if(dt <= 0) return;
 
-  const prevHdg = STATE.heading;
   STATE.heading = lerpAngle(STATE.heading, STATE.gpsCourse, 0.15);
 
-  const turnRate = (((STATE.heading - prevHdg) + 540) % 360 - 180) / dt; // deg/s
-  const DEADBAND = 2;   // 濾掉 GPS 航向本身的雜訊，避免直線行駛時誤判成轉彎
+  // 太久沒收到新的 GPS 航向更新（訊號變差、fix 間隔拉長），
+  // 讓濾波後的轉向率慢慢歸零，避免坡度卡在某個角度回不去。
+  if(STATE._gpsCourseLastTs != null && (Date.now() - STATE._gpsCourseLastTs)/1000 > 4){
+    STATE.turnRateFiltered = lerp(STATE.turnRateFiltered, 0, dt/2);
+  }
+
+  // 坡度改用低通濾波後的轉向率（見 onGpsUpdate）決定，而不是每畫面幀重算一次瞬時值——
+  // 要持續同方向轉彎一段時間，濾波值才會超過 deadband、坡度才會漸漸建立；
+  // 停止轉向後濾波值自然收斂回 0，坡度也跟著慢慢回正，不會因單次 GPS 飄移瞬間跳動。
+  const DEADBAND = 2;   // deg/s
   const MAX_BANK = 22;  // 模擬坡度上限
-  const targetRoll = Math.abs(turnRate) > DEADBAND ? Math.sign(turnRate) * MAX_BANK : 0;
+  const targetRoll = Math.abs(STATE.turnRateFiltered) > DEADBAND
+    ? Math.sign(STATE.turnRateFiltered) * MAX_BANK : 0;
   STATE.roll = lerp(STATE.roll, targetRoll, 0.06); // 轉越久越貼近目標坡度，停止轉向後自動回正
 }
 
@@ -937,6 +951,24 @@ function onGpsUpdate(pos){
   STATE.gpsFixQuality = p.accuracy < 20 ? 'good' : p.accuracy < 100 ? 'degraded' : 'none';
 
   const now = Date.now();
+
+  // 用「GPS fix 間隔」而非畫面幀率算轉向率，並用低通濾波累積起來——
+  // 單次 GPS 航向飄移只會小小推動濾波值，要連續幾筆資料都往同方向轉，
+  // 濾波值才會明顯變大（見 updateHeadingFallback 怎麼用這個值決定坡度）。
+  if(p.heading != null){
+    if(STATE._gpsCourseLast != null && STATE._gpsCourseLastTs != null){
+      const fixDt = (now - STATE._gpsCourseLastTs) / 1000;
+      if(fixDt > 0.3 && fixDt < 10){
+        const rawTurnRate = (((p.heading - STATE._gpsCourseLast) + 540) % 360 - 180) / fixDt;
+        const TAU = 3; // 秒，越大代表要轉越久坡度才會建立，也越不受單次飄移影響
+        const alpha = 1 - Math.exp(-fixDt/TAU);
+        STATE.turnRateFiltered = lerp(STATE.turnRateFiltered, rawTurnRate, alpha);
+      }
+    }
+    STATE._gpsCourseLast = p.heading;
+    STATE._gpsCourseLastTs = now;
+  }
+
   STATE._altHistory.push({alt:STATE.altitudeFt, ts:now});
   if(STATE._altHistory.length > 20) STATE._altHistory.shift();
   STATE.vsi = computeVSI();
@@ -1873,6 +1905,7 @@ function renderLoop(ts){
   updateHeadingFallback(ts);
   STATE.lastFrameTs = ts;
   updateCarFuelModel(ts);
+  updateSpeedAlerts();
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
@@ -1905,6 +1938,59 @@ function renderLoop(ts){
   }
 
   requestAnimationFrame(renderLoop);
+}
+
+// ═══════════════════════════════════════════════
+// K-2. 速度警示音（超過 65 / 100 km/h 各響一聲）
+// ═══════════════════════════════════════════════
+let audioCtx = null;
+function getAudioCtx(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    try{ audioCtx = new AC(); }catch(e){ return null; }
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
+// 第一次點擊/觸控時把 AudioContext 解鎖（瀏覽器自動播放政策要求要有使用者手勢）
+document.addEventListener('click', getAudioCtx, { once:true, capture:true });
+document.addEventListener('touchstart', getAudioCtx, { once:true, capture:true });
+
+// 合成一聲客機警示鐘聲（基音+泛音、快速衰減），不需要外部音檔
+function playChime(baseFreq){
+  if(!STATE.soundEnabled) return;
+  const ctx = getAudioCtx();
+  if(!ctx) return;
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.32, now + 0.02);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+  master.connect(ctx.destination);
+
+  [baseFreq, baseFreq*1.5].forEach((freq, i)=>{
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = i===0 ? 1 : 0.35;
+    osc.connect(g); g.connect(master);
+    osc.start(now);
+    osc.stop(now + 1.15);
+  });
+}
+
+// 超過門檻各響一聲；離開門檻一段餘裕（遲滯）後才重新武裝，避免卡在邊緣反覆觸發
+function updateSpeedAlerts(){
+  const kmh = STATE.airspeedKts * 1.852;
+  const HYS = 5;
+
+  if(kmh > 65 && STATE._spd65Armed){ playChime(880); STATE._spd65Armed = false; }
+  else if(kmh < 65 - HYS){ STATE._spd65Armed = true; }
+
+  if(kmh > 100 && STATE._spd100Armed){ playChime(1046); STATE._spd100Armed = false; }
+  else if(kmh < 100 - HYS){ STATE._spd100Armed = true; }
 }
 
 // ═══════════════════════════════════════════════
@@ -2942,6 +3028,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   initNightMode();
   initAboutModal();
+  initSoundAlert();
 });
 
 function initAboutModal(){
@@ -2970,6 +3057,28 @@ function initNightMode(){
     const on = document.body.classList.toggle('night-mode');
     btn.classList.toggle('active', on);
     try{ localStorage.setItem('g1000_night_mode', on ? '1' : '0'); }catch(e){}
+  });
+}
+
+// 速度警示音開關：塞車時可以關掉，避免在門檻邊緣反覆響
+function initSoundAlert(){
+  const btn = document.getElementById('sound-toggle');
+  let saved = true;
+  try{
+    const raw = localStorage.getItem('g1000_sound_alert');
+    if(raw !== null) saved = raw === '1';
+  }catch(e){}
+  STATE.soundEnabled = saved;
+  const render = ()=>{
+    btn.classList.toggle('muted', !STATE.soundEnabled);
+    btn.textContent = STATE.soundEnabled ? t('🔊 音效','🔊 SOUND') : t('🔇 靜音','🔇 MUTED');
+  };
+  render();
+  btn.addEventListener('click', ()=>{
+    STATE.soundEnabled = !STATE.soundEnabled;
+    try{ localStorage.setItem('g1000_sound_alert', STATE.soundEnabled ? '1' : '0'); }catch(e){}
+    render();
+    getAudioCtx(); // 這次點擊也順便解鎖 AudioContext
   });
 }
 

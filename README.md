@@ -21,7 +21,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 ## `index.html` 功能（民航版）
 
-- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`）。沒有方向感應器時，坡度改用 GPS 航向變化模擬（轉彎越久越傾斜，停止轉向自動回正）；完全沒有 GPS 訊號時才會切換成整套模擬飛行模式。
+- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`）。沒有方向感應器時，坡度改用 GPS 航向變化模擬（轉彎越久越傾斜，停止轉向自動回正，且用低通濾波過濾單次 GPS 飄移，避免亂跳）；完全沒有 GPS 訊號時才會切換成整套模擬飛行模式。時速超過 65／100 km/h 會各響一聲合成鐘聲提醒，左上角 **🔊 SOUND** 按鈕可以隨時關閉（塞車時用）。
 - **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
 - **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
@@ -109,7 +109,7 @@ Two fully independent, single-file apps in this repo, no build step, no install:
 
 **Entry**: `index.html` opens to a PIN lock screen (four green boxes, green keypad) — code is **6611**. A correct entry sets a cookie that skips the lock screen for **6 hours**; a **⏻ LOGOUT** button in the top-right clears it.
 
-**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a 360° PPI TRAFFIC page showing nearby aircraft via the [airplanes.live](https://airplanes.live/) ADS-B API, a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), RainViewer-powered WX radar, a 360° PPI TRAFFIC page showing nearby aircraft via the [airplanes.live](https://airplanes.live/) ADS-B API, a synthesized chime that sounds once past 65 km/h and once past 100 km/h (toggleable via the **🔊 SOUND** button, handy in traffic), a one-tap night/red-light mode, and automatic zh/en switching based on system language.
 
 **Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
 
