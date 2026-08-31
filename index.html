@@ -238,7 +238,27 @@ canvas#tfc-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
 }
 #tfc-map-controls button:hover{background:#1a1a1a;border-color:#666}
 #tfc-map-controls button.active{border-color:var(--cyan);color:var(--cyan);background:#0a1520}
-#tfc-orient-btn,#tfc-range-btn{font-size:9px;letter-spacing:0px;line-height:1.2}
+#tfc-orient-btn,#tfc-range-btn,#tfc-src-btn{font-size:9px;letter-spacing:0px;line-height:1.2}
+/* TRAFFIC 資料代理設定面板（沒設定時自動跳出來） */
+#tfc-src-panel{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:700;display:none;flex-direction:column;gap:8px;
+  background:rgba(0,0,0,0.92);border:1px solid var(--green);border-radius:3px;
+  padding:14px 16px;width:min(88%,340px);
+}
+#tfc-src-panel .tfc-src-title{color:var(--green);font-size:11px;letter-spacing:1px}
+#tfc-src-panel .tfc-src-hint{color:#8a9a95;font-size:9px;line-height:1.5}
+#tfc-src-input{
+  background:#0a0a0a;border:1px solid #444;color:var(--white);
+  font-family:var(--font);font-size:11px;padding:6px 8px;width:100%;
+}
+#tfc-src-input:focus{outline:none;border-color:var(--cyan)}
+#tfc-src-panel .tfc-src-actions{display:flex;gap:6px}
+#tfc-src-panel button{
+  flex:1;background:#1a1a1a;border:1px solid #555;color:var(--white);
+  font-family:var(--font);font-size:10px;padding:6px 0;cursor:pointer;letter-spacing:1px;
+}
+#tfc-src-panel button:hover{border-color:var(--cyan);color:var(--cyan)}
 /* ── MCDU（A320 CDU 樣式，可觸控操作） ─────────────────────── */
 .fpl-wpt-label{background:transparent;border:none;box-shadow:none;color:var(--magenta);font-family:var(--font);font-size:10px}
 
@@ -599,6 +619,18 @@ body.night-mode{
         <button id="tfc-zoom-out">−</button>
         <button id="tfc-range-btn">150<br>NM</button>
         <button id="tfc-orient-btn">NTH<br>UP</button>
+        <button id="tfc-src-btn">SRC</button>
+      </div>
+      <div id="tfc-src-panel">
+        <div class="tfc-src-title">TRAFFIC SOURCE</div>
+        <div class="tfc-src-hint" id="tfc-src-hint"></div>
+        <input id="tfc-src-input" type="url" placeholder="https://adsb-proxy.xxx.workers.dev"
+               autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="tfc-src-actions">
+          <button id="tfc-src-save">SET</button>
+          <button id="tfc-src-clear">CLEAR</button>
+          <button id="tfc-src-close">CLOSE</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2489,9 +2521,11 @@ function updateWxInfo(){
 // 非官方即時飛安資訊，僅供參考；涵蓋率視 ADS-B 回報涵蓋範圍而定，非全部飛機都會出現
 // ═══════════════════════════════════════════════
 
-// adsb.lol 不送 Access-Control-Allow-Origin，瀏覽器沒辦法直接打，一定要經過自己的代理。
-// 部署 worker/adsb-proxy.js 到 Cloudflare Workers，把網址填在這裡（留空 TRAFFIC 就顯示 NO SRC CFG）。
-const TFC_PROXY_URL = 'https://adsb-proxy.akirajnn.workers.dev';
+// adsb.lol 不送 Access-Control-Allow-Origin，瀏覽器沒辦法直接打，一定要經過自己的代理
+// （見 worker/adsb-proxy.js 與 README）。網址存在 localStorage、不寫死在這裡：repo 是公開的，
+// 而且每個人得部署自己那一份。沒設定就顯示 OFFLINE，TRAFFIC 其餘功能照常。
+let TFC_PROXY_URL = '';
+try{ TFC_PROXY_URL = localStorage.getItem('g1000_tfc_proxy') || ''; }catch(e){}
 
 const TFCMAP = { instance:null, initialized:false };
 const TFC_STATE = {
@@ -2539,6 +2573,11 @@ function initTfcIfNeeded(){
     if(document.hidden) stopTfcPolling();
     else if(isTfcVisible()) startTfcPolling();
   });
+
+  if(!TFC_PROXY_URL){
+    setTfcStatus('OFFLINE');
+    showTfcSrcPanel(true);
+  }
 }
 
 function setTfcStatus(msg){
@@ -2546,12 +2585,34 @@ function setTfcStatus(msg){
   if(el) el.textContent = msg;
 }
 
+function showTfcSrcPanel(show){
+  const panel = document.getElementById('tfc-src-panel');
+  panel.style.display = show ? 'flex' : 'none';
+  if(!show) return;
+  document.getElementById('tfc-src-input').value = TFC_PROXY_URL;
+  document.getElementById('tfc-src-hint').textContent = TFC_PROXY_URL
+    ? t('已設定。清除後 TRAFFIC 會回到 OFFLINE。',
+        'Configured. Clearing it puts TRAFFIC back to OFFLINE.')
+    : t('adsb.lol 不開放瀏覽器直接呼叫，需要自己部署 worker/adsb-proxy.js，把網址貼在這裡。作法見 README。',
+        'adsb.lol cannot be called from a browser directly. Deploy worker/adsb-proxy.js and paste its URL here — see the README.');
+}
+
+function applyTfcProxyUrl(url){
+  TFC_PROXY_URL = url;
+  try{
+    if(url) localStorage.setItem('g1000_tfc_proxy', url);
+    else localStorage.removeItem('g1000_tfc_proxy');
+  }catch(e){ console.warn('TFC proxy 儲存失敗', e); }
+  stopTfcPolling();
+  TFC_STATE.contacts = [];
+  TFC_STATE.lastOkTs = 0;
+  setTfcStatus(url ? '' : 'OFFLINE');
+  if(url && isTfcVisible()) startTfcPolling();
+}
+
 async function loadTrafficData(){
   if(STATE.lat==null || STATE.lon==null) return;
-  if(!TFC_PROXY_URL){
-    setTfcStatus(t('未設定資料代理','NO SRC CFG'));
-    return;
-  }
+  if(!TFC_PROXY_URL){ setTfcStatus('OFFLINE'); return; }
   try{
     const url = `${TFC_PROXY_URL}?lat=${STATE.lat.toFixed(4)}&lon=${STATE.lon.toFixed(4)}&range=${TFC_STATE.range}`;
     const res = await fetch(url);
@@ -2600,6 +2661,7 @@ function isTfcVisible(){
 // 抓資料跟著分頁與頁面可見度走，不然切回 PFD 或螢幕關掉之後還是會一直打 API
 function startTfcPolling(){
   if(tfcPollId) return;
+  if(!TFC_PROXY_URL){ setTfcStatus('OFFLINE'); return; }
   loadTrafficData();
   tfcPollId = setInterval(loadTrafficData, 20000); // 代理端再快取 10 秒，上游負擔很低
 }
@@ -2728,6 +2790,30 @@ function initTfcControls(){
     TFC_STATE.range = TFC_RANGES[(i+1)%TFC_RANGES.length];
     document.getElementById('tfc-range-btn').innerHTML = TFC_STATE.range+'<br>NM';
     loadTrafficData();
+  });
+
+  document.getElementById('tfc-src-btn').addEventListener('click',()=>{
+    const panel = document.getElementById('tfc-src-panel');
+    showTfcSrcPanel(panel.style.display !== 'flex');
+  });
+  document.getElementById('tfc-src-close').addEventListener('click',()=> showTfcSrcPanel(false));
+  document.getElementById('tfc-src-clear').addEventListener('click',()=>{
+    applyTfcProxyUrl('');
+    showTfcSrcPanel(true);
+  });
+  document.getElementById('tfc-src-save').addEventListener('click',()=>{
+    const input = document.getElementById('tfc-src-input');
+    const url = input.value.trim().replace(/\/+$/,'');
+    if(url && !/^https:\/\/.+/.test(url)){
+      document.getElementById('tfc-src-hint').textContent =
+        t('網址必須以 https:// 開頭。','The URL must start with https://.');
+      return;
+    }
+    applyTfcProxyUrl(url);
+    showTfcSrcPanel(false);
+  });
+  document.getElementById('tfc-src-input').addEventListener('keydown',e=>{
+    if(e.key === 'Enter') document.getElementById('tfc-src-save').click();
   });
 
   document.getElementById('tfc-orient-btn').addEventListener('click',()=>{
