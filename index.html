@@ -583,16 +583,17 @@ body.night-mode{
         <button class="wx-btn alert" id="wxb-alert">ALERTS</button>
       </div>
     </div>
-    <!-- TRAFFIC 頁面（附近飛機，360° PPI 雷達樣式，資料來源 airplanes.live） -->
+    <!-- TRAFFIC 頁面（附近飛機，360° PPI 雷達樣式，資料來源 adsb.lol，經自架 Worker 代理） -->
     <div id="mfd-view-traffic">
       <div id="tfc-map-bg"></div>
       <canvas id="tfc-canvas"></canvas>
       <div id="tfc-title">
         <span id="tfc-title-left">TRAFFIC</span>
         <span id="tfc-count">-- CONTACTS</span>
+        <span id="tfc-status" style="color:#ff5252;font-size:10px"></span>
         <span id="tfc-title-right">STAB ON</span>
       </div>
-      <div id="tfc-credit">DATA: AIRPLANES.LIVE</div>
+      <div id="tfc-credit">DATA: ADSB.LOL</div>
       <div id="tfc-map-controls">
         <button id="tfc-zoom-in">+</button>
         <button id="tfc-zoom-out">−</button>
@@ -2484,17 +2485,23 @@ function updateWxInfo(){
 }
 
 // ═══════════════════════════════════════════════
-// TFC. 附近飛機交通（360° PPI，色調沿用 WX RADAR，資料來源 airplanes.live 免費 ADS-B 聚合 API）
+// TFC. 附近飛機交通（360° PPI，色調沿用 WX RADAR，資料來源 adsb.lol 免費 ADS-B 聚合 API）
 // 非官方即時飛安資訊，僅供參考；涵蓋率視 ADS-B 回報涵蓋範圍而定，非全部飛機都會出現
 // ═══════════════════════════════════════════════
+
+// adsb.lol 不送 Access-Control-Allow-Origin，瀏覽器沒辦法直接打，一定要經過自己的代理。
+// 部署 worker/adsb-proxy.js 到 Cloudflare Workers，把網址填在這裡（留空 TRAFFIC 就顯示 NO SRC CFG）。
+const TFC_PROXY_URL = 'https://adsb-proxy.akirajnn.workers.dev';
+
 const TFCMAP = { instance:null, initialized:false };
 const TFC_STATE = {
   range:150,      // NM
   northUp:true,
   contacts:[],    // {lat,lon,track,altFt,gsKt,callsign}
+  lastOkTs:0,
   _lastCountUiTs:0,
 };
-let tfcCanvas, tfcCtx, tfcAnimId;
+let tfcCanvas, tfcCtx, tfcAnimId, tfcPollId;
 
 function initTfcIfNeeded(){
   if(TFCMAP.initialized) return;
@@ -2527,14 +2534,27 @@ function initTfcIfNeeded(){
 
   initTfcCanvas();
   initTfcControls();
-  loadTrafficData();
-  setInterval(loadTrafficData, 20000); // 每 20 秒刷新一次（遠低於 airplanes.live 1 req/秒的限速）
+
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden) stopTfcPolling();
+    else if(isTfcVisible()) startTfcPolling();
+  });
+}
+
+function setTfcStatus(msg){
+  const el = document.getElementById('tfc-status');
+  if(el) el.textContent = msg;
 }
 
 async function loadTrafficData(){
   if(STATE.lat==null || STATE.lon==null) return;
+  if(!TFC_PROXY_URL){
+    setTfcStatus(t('未設定資料代理','NO SRC CFG'));
+    return;
+  }
   try{
-    const res = await fetch(`https://api.airplanes.live/v2/point/${STATE.lat.toFixed(4)}/${STATE.lon.toFixed(4)}/${TFC_STATE.range}`);
+    const url = `${TFC_PROXY_URL}?lat=${STATE.lat.toFixed(4)}&lon=${STATE.lon.toFixed(4)}&range=${TFC_STATE.range}`;
+    const res = await fetch(url);
     if(!res.ok) throw new Error('HTTP '+res.status);
     const data = await res.json();
     const list = data.ac || [];
@@ -2547,8 +2567,13 @@ async function loadTrafficData(){
         gsKt: a.gs || 0,
         callsign: (a.flight || '').trim(),
       }));
+    TFC_STATE.lastOkTs = Date.now();
+    setTfcStatus('');
   }catch(e){
-    console.warn('airplanes.live load failed:', e);
+    console.warn('adsb.lol load failed:', e);
+    // 單次逾時就清空會讓畫面一閃一閃，撐過 90 秒都沒回應才判定回波過期
+    if(Date.now() - TFC_STATE.lastOkTs > 90000) TFC_STATE.contacts = [];
+    setTfcStatus(t('資料源離線','SRC OFFLINE'));
   }
 }
 
@@ -2568,7 +2593,22 @@ function resizeTfcCanvas(){
   tfcCanvas.style.height = el.clientHeight+'px';
 }
 
+function isTfcVisible(){
+  return document.getElementById('mfd-view-traffic').style.display === 'block';
+}
+
+// 抓資料跟著分頁與頁面可見度走，不然切回 PFD 或螢幕關掉之後還是會一直打 API
+function startTfcPolling(){
+  if(tfcPollId) return;
+  loadTrafficData();
+  tfcPollId = setInterval(loadTrafficData, 20000); // 代理端再快取 10 秒，上游負擔很低
+}
+function stopTfcPolling(){
+  if(tfcPollId){ clearInterval(tfcPollId); tfcPollId=null; }
+}
+
 function startTfcLoop(){
+  startTfcPolling();
   if(tfcAnimId) return;
   (function loop(){
     tfcAnimId = requestAnimationFrame(loop);
@@ -2576,6 +2616,7 @@ function startTfcLoop(){
   })();
 }
 function stopTfcLoop(){
+  stopTfcPolling();
   if(tfcAnimId){ cancelAnimationFrame(tfcAnimId); tfcAnimId=null; }
 }
 
