@@ -103,7 +103,7 @@ adsb.lol 的資料是 ODbL 1.0 授權，公開使用需要標示來源，畫面�
 - 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
 - [Leaflet.js](https://leafletjs.com/)：地圖圖層
 - [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚（圖磚網址的 `512`／`256` 是圖檔解析度，Leaflet 的 `tileSize` 必須固定 256 才對得上它的 x/y/z 網格；雷達原生資料只到 zoom 7，再放大是拉伸）
-- [adsb.lol API](https://api.adsb.lol/docs)：附近飛機 ADS-B 即時位置（TRAFFIC 頁面，經 `worker/adsb-proxy.js` 代理）
+- [adsb.lol API](https://api.adsb.lol/docs)：附近飛機 ADS-B 即時位置（TRAFFIC 頁面。不開放 CORS，要經過自備的代理才叫得動，預設沒有設定所以整頁是 `OFFLINE`；`worker/adsb-proxy.js` 是參考實作，但別放在 Cloudflare Workers，理由見上）
 - [Natural Earth](https://www.naturalearthdata.com/) 110m 海岸線資料：離線地圖框線（`index.html` 內嵌，簡化到 0.1 度精度）
 - Web API：`Geolocation`、`DeviceOrientationEvent`、`MediaDevices.getUserMedia`（戰機版鏡頭 HUD）
 - `localStorage` / `document.cookie`：保存飛行計畫、PERF 設定、夜間模式偏好、TRAFFIC 代理網址、密碼鎖定狀態
