@@ -41,7 +41,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--whi
 #night-toggle.active{background:#3a1010;border-color:#a03030;color:#ff7a7a}
 #sound-toggle.muted{background:#3a2a10;border-color:#a07030;color:#ffb74d}
 #about-modal{
-  position:fixed;inset:0;background:rgba(0,0,0,0.85);
+  position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.85);
   display:none;align-items:center;justify-content:center;
   z-index:2100;padding:20px;
 }
@@ -109,7 +109,7 @@ canvas#offline-map-canvas{position:absolute;top:0;left:0;width:100%;height:100%;
 }
 #map-controls button:active{background:#333}
 #ios-modal{
-  position:fixed;inset:0;background:rgba(0,0,0,0.9);
+  position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.9);
   display:none;align-items:center;justify-content:center;
   z-index:2000;flex-direction:column;gap:16px;text-align:center;padding:20px;
 }
@@ -144,8 +144,8 @@ canvas#offline-map-canvas{position:absolute;top:0;left:0;width:100%;height:100%;
 #map-container{width:100%;height:100%}
 /* WX view */
 #mfd-view-wx{flex:1;position:relative;overflow:hidden;display:none}
-#wx-map-bg{position:absolute;inset:0;z-index:1;transition:transform 0.12s linear;transform-origin:50% 50%}
-canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#wx-map-bg{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;transition:transform 0.12s linear;transform-origin:50% 50%}
+canvas#wx-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
 /* WX 頂部標題 */
 #wx-title{
   position:absolute;top:6px;left:8px;right:8px;
@@ -211,8 +211,8 @@ canvas#wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events
 }
 /* TRAFFIC view（附近飛機，色調沿用 WX RADAR 的暗綠色雷達scope風格） */
 #mfd-view-traffic{flex:1;position:relative;overflow:hidden;display:none}
-#tfc-map-bg{position:absolute;inset:0;z-index:1;transition:transform 0.12s linear;transform-origin:50% 50%}
-canvas#tfc-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#tfc-map-bg{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;transition:transform 0.12s linear;transform-origin:50% 50%}
+canvas#tfc-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #tfc-title{
   position:absolute;top:6px;left:8px;right:8px;
   display:flex;justify-content:space-between;align-items:center;
@@ -242,7 +242,7 @@ canvas#tfc-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
   position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   z-index:700;display:none;flex-direction:column;gap:8px;
   background:rgba(0,0,0,0.92);border:1px solid var(--green);border-radius:3px;
-  padding:14px 16px;width:min(88%,340px);
+  padding:14px 16px;width:88%;max-width:340px;
 }
 #tfc-src-panel .tfc-src-title{color:var(--green);font-size:11px;letter-spacing:1px}
 #tfc-src-panel .tfc-src-hint{color:#8a9a95;font-size:9px;line-height:1.5}
@@ -363,7 +363,7 @@ body.night-mode{
 
 /* ── 鎖定畫面（進入前需輸入密碼，內容整塊依畫面大小等比例縮放） ─────────────────────── */
 #lock-screen{
-  position:fixed;inset:0;background:#000;z-index:5000;
+  position:fixed;top:0;right:0;bottom:0;left:0;background:#000;z-index:5000;
   display:flex;align-items:center;justify-content:center;
 }
 #lock-content{
@@ -1927,7 +1927,7 @@ async function loadRadarFrames(){
     }
 
     // 紅外線衛星雲圖（不管有無降水都顯示雲層；RainViewer 偶爾會暫時沒有衛星圖資料）
-    WXMAP.satTimestamps = data.satellite?.infrared || [];
+    WXMAP.satTimestamps = (data.satellite && data.satellite.infrared) || [];
     if(WXMAP.satTimestamps.length > 0){
       addSatLayer(WXMAP.satTimestamps[WXMAP.satTimestamps.length-1]);
     } else {
@@ -1946,7 +1946,7 @@ async function loadRadarFrames(){
           WXMAP.timestamps.push(latestR);
           addRadarLayer(latestR);
         }
-        const framesS = d2.satellite?.infrared || [];
+        const framesS = (d2.satellite && d2.satellite.infrared) || [];
         const latestS = framesS[framesS.length-1];
         const curS = WXMAP.satTimestamps[WXMAP.satTimestamps.length-1];
         if(latestS && (!curS || latestS.time !== curS.time)){

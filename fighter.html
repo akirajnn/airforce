@@ -193,7 +193,7 @@ canvas#hud-terr-canvas{position:absolute;top:0;left:0;width:100%;height:100%;dis
 
 /* ── TERR 頁（3D 地形線框） ─────────────────────── */
 #view-terr{flex:1;display:none;position:relative;overflow:hidden;background:#000}
-canvas#terr-canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas#terr-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
 #terr-title{
   position:absolute;top:6px;left:8px;right:8px;
   display:flex;justify-content:space-between;align-items:center;
@@ -212,8 +212,8 @@ canvas#terr-canvas{position:absolute;inset:0;width:100%;height:100%}
 
 /* ── RDR 頁 ─────────────────────── */
 #view-rdr{flex:1;display:none;position:relative;overflow:hidden}
-#rdr-map-bg{position:absolute;inset:0;z-index:1}
-canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#rdr-map-bg{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1}
+canvas#rdr-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #rdr-title{
   position:absolute;top:6px;left:8px;right:8px;
   display:flex;justify-content:space-between;align-items:center;
@@ -236,7 +236,7 @@ canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
 
 /* ── About / iOS modal ─────────────────────── */
 #ios-modal{
-  position:fixed;inset:0;background:rgba(0,0,0,0.92);
+  position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.92);
   display:none;align-items:center;justify-content:center;
   z-index:2000;flex-direction:column;gap:16px;text-align:center;padding:20px;
 }
@@ -248,7 +248,7 @@ canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
   font-family:var(--font);cursor:pointer;font-weight:bold;
 }
 #about-modal{
-  position:fixed;inset:0;background:rgba(0,0,0,0.85);
+  position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.85);
   display:none;align-items:center;justify-content:center;
   z-index:2100;padding:20px;
 }
