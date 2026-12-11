@@ -21,13 +21,12 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 
 ## `index.html` 功能（民航版）
 
-- **PFD**：方框姿態儀、速度帶、高度帶、VSI、航向帶、FMA，資料來源是手機 GPS 與方向感應器（`deviceorientation`）。沒有方向感應器時，坡度改用 GPS 航向變化模擬（轉彎越久越傾斜，停止轉向自動回正，且用低通濾波過濾單次 GPS 飄移，避免亂跳）；完全沒有 GPS 訊號時才會切換成整套模擬飛行模式。時速超過 65／100 km/h 會各響一聲合成鐘聲提醒，左上角 **🔊 SOUND** 按鈕可以隨時關閉（塞車時用）。
-- **EWD**：精簡版引擎/警告顯示，用 GPS 車速估算 2000cc 汽油車的概略油耗（U 型油耗曲線），純參考用，不是真實車輛數據。
+- **PFD**：波音風格，佔滿整個左側面板。黑底上是藍天棕地的姿態儀、灰色速度帶與高度帶、右側垂直速度表、頂列 FMA，底部是隨航向旋轉的航向弧。帶子上方的洋紅色數字與游標是 MCDU PERF INIT 設定的巡航速度與高度；有飛行計畫時，航向弧上的洋紅色游標和姿態儀下方的綠色讀數會指出下一個航點的方位與距離。速度帶單位是節，下方另外顯示 km/h。資料來源是手機 GPS 與方向感應器（`deviceorientation`）。沒有方向感應器時，坡度改用 GPS 航向變化模擬（轉彎越久越傾斜，停止轉向自動回正，且用低通濾波過濾單次 GPS 飄移，避免亂跳）；完全沒有 GPS 訊號時才會切換成整套模擬飛行模式。時速超過 65／100 km/h 會各響一聲合成鐘聲提醒，左上角 **🔊 SOUND** 按鈕可以隨時關閉（塞車時用）。
 - **MCDU**：仿 A320 CDU 觸控複刻，暫存列 + LSK 線選鍵操作邏輯，可以輸入飛行計畫航點與 PERF INIT 資料，存在 `localStorage`。
 - **NAV**：Leaflet 地圖顯示目前位置、軌跡、飛行計畫航線。**離線時自動切換**成內建的純框線世界地圖（Natural Earth 海岸線資料），有網路連線恢復偵測，會自動切回真實地圖。
 - **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達（Universal Blue 官方色階）與紅外線衛星雲圖（灰階原圖用 CSS 濾鏡染成青色，跟座艙色調一致）。新的雷達圖載入完成才淡入替換舊圖，換張時不會閃空白。RainViewer 的衛星雲圖偶爾會整批沒有資料，這時標題列會顯示 `NO SAT DATA`，等上游恢復就會自動出現。
 - **TRAFFIC**：360° PPI 雷達樣式，顯示附近飛機（黃色回波，含旋轉掃描動畫），資料來源 [adsb.lol](https://adsb.lol/) 免費 ADS-B 聚合 API，僅供參考，涵蓋率視 ADS-B 回報範圍而定。**預設是關的**，標題列顯示 `OFFLINE` —— 因為這頁需要自己準備一支代理，設定方式見下方〈TRAFFIC 資料代理設定〉。設定好之後如果上游掛掉，標題列會改顯示 `SRC OFFLINE`。
-- **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／EWD／NAV／WX RADAR／TRAFFIC／MCDU 全部轉成暗紅色調。
+- **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／NAV／WX RADAR／TRAFFIC／MCDU 全部轉成暗紅色調。
 - **中英文切換**：自動偵測系統語言（`navigator.language`），中文系統顯示中文，其餘一律英文。
 
 ## `fighter.html` 功能（戰機版）
@@ -40,6 +39,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - **STORES**：火控/掛載頁，5 個掛載點可點選循環切換掛載類型，MASTER ARM 保險/解保開關。
 - **TSD**：綠色單色戰術地圖，航點用菱形標記。
 - **RDR**：搜索雷達風格，同樣接 RainViewer 真實降雨雷達資料，PPI 掃描畫面。
+- **TERR**：3D 地形線框。以目前 GPS 位置為中心抓約 14 km 見方的高程資料，即時算出等高線，用透視投影畫成青色線框，視角從自己後上方往前看、隨航向旋轉；UFC 設定的航點會以立柱標在地形上。自己的位置是一架線框 F/A-18，會跟著坡度傾斜，引擎尾焰長度隨車速變化（0 km/h 幾乎沒有，120 km/h 以上全長）。移動超過 3 km 才重抓資料，平地會自動放大垂直比例。需要網路。左側頁簽列 HUD／UFC 旁邊另有一顆 **TERR** 開關，可以把同一份地形疊在 HUD 符號底下（調暗顯示，可跟鏡頭透視模式同時開），開關狀態會記住。
 
 ## 怎麼跑
 
@@ -50,7 +50,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - 沒有 GPS 訊號時，5 秒後會自動切換成模擬飛行模式（畫面右上角會顯示 `SIM MODE`）。
 - 密碼鎖定用的 cookie 在純 `file://` 開啟時，部分瀏覽器可能不會儲存；部署到有 HTTPS 網址的地方才能穩定運作。
 
-若要部署到手機上長期使用（例如放在車上當儀表板），建議架在有 HTTPS 的靜態網站服務上（GitHub Pages、Netlify、Vercel 都可以直接丟這兩個檔案）。部署好之後，手機瀏覽器選單裡的「加到主畫面 / 安裝應用程式」可以把它變成一個獨立圖示的類 app 體驗，不需要另外包 APK。
+若要部署到手機上長期使用（例如放在車上當儀表板），建議架在有 HTTPS 的靜態網站服務上（GitHub Pages、Netlify、Vercel 都可以，把整個 repo 丟上去就好：兩個 HTML 之外還需要 `vendor/`、`icons/`、兩個 manifest 和 `sw.js`）。部署好之後，手機瀏覽器選單裡的「加到主畫面 / 安裝應用程式」可以把它變成一個獨立圖示的類 app 體驗，不需要另外包 APK。
 
 ### 安裝到車機（副廠 Android 主機）
 
@@ -101,7 +101,7 @@ adsb.lol 的資料是 ODbL 1.0 授權，公開使用需要標示來源，畫面�
 ## 技術
 
 - 純 HTML / CSS / JavaScript，沒有任何建置流程或框架，`index.html`／`fighter.html` 互相獨立，沒有共用程式碼
-- [Leaflet.js](https://leafletjs.com/)：地圖圖層
+- [Leaflet.js](https://leafletjs.com/) 1.9.4：地圖圖層。放在 repo 的 `vendor/` 裡而不是走 CDN，這樣 `sw.js` 才快取得到，沒網路時冷啟動也不會因為少了 Leaflet 而整頁停擺
 - [RainViewer API](https://www.rainviewer.com/api.html)：降水雷達與衛星雲圖圖磚（圖磚網址的 `512`／`256` 是圖檔解析度，Leaflet 的 `tileSize` 必須固定 256 才對得上它的 x/y/z 網格；雷達原生資料只到 zoom 7，再放大是拉伸）
 - [adsb.lol API](https://api.adsb.lol/docs)：附近飛機 ADS-B 即時位置（TRAFFIC 頁面。不開放 CORS，要經過自備的代理才叫得動，預設沒有設定所以整頁是 `OFFLINE`；`worker/adsb-proxy.js` 是參考實作，但別放在 Cloudflare Workers，理由見上）
 - [Natural Earth](https://www.naturalearthdata.com/) 110m 海岸線資料：離線地圖框線（`index.html` 內嵌，簡化到 0.1 度精度）
@@ -110,7 +110,7 @@ adsb.lol 的資料是 ODbL 1.0 授權，公開使用需要標示來源，畫面�
 
 ## 注意事項
 
-- 油耗、引擎、風向等數據皆為**概略模擬估算**，不是實際車輛、飛機或氣象數據。
+- 引擎、風向等數據皆為**概略模擬估算**，不是實際車輛、飛機或氣象數據。
 - MCDU／PERF、STORES／MASTER ARM 頁面純視覺展示，沒有真實效能計算或武器邏輯。
 - 密碼鎖定是簡單的前端門檻（防隨手誤觸/借看用），不是真正的安全機制，程式碼跟密碼都在前端看得到。
 
@@ -119,10 +119,11 @@ adsb.lol 的資料是 ODbL 1.0 授權，公開使用需要標示來源，畫面�
 這個專案能跑起來，全部靠底下這些免費、公開的地圖／資料／工具，在此由衷感謝：
 
 - **[Leaflet.js](https://leafletjs.com/)** — 全部地圖圖層（NAV／WX RADAR／TRAFFIC／TSD／RDR）都是用這套輕量地圖庫畫出來的。
-- **[OpenStreetMap](https://www.openstreetmap.org/copyright)** — NAV 頁面的底圖圖磚，也是 CARTO 底圖背後的地理資料來源。© OpenStreetMap contributors。
-- **[CARTO](https://carto.com/basemaps)** — WX RADAR／TRAFFIC／TSD／RDR 用的暗色（dark_nolabels）與海岸線/地名（voyager_labels_only）底圖圖磚。
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)** — NAV 頁面的底圖圖磚。© OpenStreetMap contributors。
+- **[Esri](https://www.esri.com/)** — WX RADAR／TRAFFIC／TSD／RDR 用的暗灰底圖（Canvas `World_Dark_Gray_Base`）與地名標籤層（`World_Dark_Gray_Reference`）圖磚，免 API key。原本用的 CARTO 底圖後來改成要 API key，沒帶 key 只會拿到浮水印圖磚，所以換掉。Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community。
 - **[RainViewer](https://www.rainviewer.com/)** — WX RADAR、`fighter.html` RDR 頁面用的即時降雨雷達與紅外線衛星雲圖資料。
 - **[adsb.lol](https://adsb.lol/)** — TRAFFIC 頁面附近飛機的即時 ADS-B 回報資料，由社群志願者的接收站台餵入、免費公開查詢，也歡迎大家去加入他們的接收站網路。
+- **[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)**（原 Mapzen）— `fighter.html` TERR 頁面的高程資料（terrarium 編碼 PNG，免 API key），底層資料來自 SRTM、ETOPO1 等公開高程資料集。
 - **[Natural Earth](https://www.naturalearthdata.com/)** — 離線地圖用的 110m 世界海岸線資料，簡化後內嵌在 `index.html` 裡。
 - **[Google Fonts — Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono)** — 介面上看到的等寬字型。
 - **[PWA Builder](https://www.pwabuilder.com)** — 把這兩個網頁包裝成可安裝 Android APK 用的工具。
@@ -144,9 +145,9 @@ Two fully independent, single-file apps in this repo, no build step, no install:
 
 **Entry**: `index.html` opens to a PIN lock screen (four green boxes, green keypad) — code is **6611**. A correct entry sets a cookie that skips the lock screen for **6 hours**; a **⏻ LOGOUT** button in the top-right clears it.
 
-**Civilian features**: A321neo-style PFD, a simplified EWD (GPS speed + estimated fuel economy for a 2.0L car), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), a RainViewer-powered WX radar (Universal Blue precipitation scheme plus a cyan-tinted IR satellite overlay, with cross-fading frame updates), a 360° PPI TRAFFIC page showing nearby aircraft via the [adsb.lol](https://adsb.lol/) ADS-B API (**off by default, shows `OFFLINE`** — it needs your own CORS proxy, whose URL you paste into the `SRC` button on that page; note that Cloudflare Workers egress is rate-limited by adsb.lol, see the setup section above), a synthesized chime that sounds once past 65 km/h and once past 100 km/h (toggleable via the **🔊 SOUND** button, handy in traffic), a one-tap night/red-light mode, and automatic zh/en switching based on system language.
+**Civilian features**: a Boeing-style PFD filling the left panel (attitude indicator, grey speed/altitude tapes, vertical-speed gauge, FMA row, and a heading arc whose magenta bug tracks the next flight-plan waypoint), a touchable A320-CDU-style MCDU (scratchpad + LSK input), a Leaflet-based NAV map that **falls back to a built-in wireframe world map when offline** (and auto-recovers), a RainViewer-powered WX radar (Universal Blue precipitation scheme plus a cyan-tinted IR satellite overlay, with cross-fading frame updates), a 360° PPI TRAFFIC page showing nearby aircraft via the [adsb.lol](https://adsb.lol/) ADS-B API (**off by default, shows `OFFLINE`** — it needs your own CORS proxy, whose URL you paste into the `SRC` button on that page; note that Cloudflare Workers egress is rate-limited by adsb.lol, see the setup section above), a synthesized chime that sounds once past 65 km/h and once past 100 km/h (toggleable via the **🔊 SOUND** button, handy in traffic), a one-tap night/red-light mode, and automatic zh/en switching based on system language.
 
-**Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), and a search-radar page (RDR) reusing the real RainViewer feed.
+**Fighter features**: a green-monochrome HUD with an optional **camera see-through overlay**, an engine strip driven by the simulated flight phase, a UFC for steerpoint entry (scratchpad + OS1-4 keys, GPS "MARK"), a STORES/fire-control page (loadout stations + MASTER ARM), a tactical map (TSD), a search-radar page (RDR) reusing the real RainViewer feed, and a real-time 3D terrain wireframe (TERR) that builds contour lines from elevation tiles around the current GPS position and rotates with heading.
 
 Just open `index.html` or `fighter.html`. GPS/orientation/camera sensors require HTTPS (or `localhost`); without a GPS fix it falls back to a simulated flight after 5 seconds. For long-term phone use, host it somewhere with HTTPS (GitHub Pages, Netlify, Vercel) and use "Add to Home Screen" for an app-like experience — no APK packaging needed.
 

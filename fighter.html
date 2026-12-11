@@ -13,8 +13,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<script src="vendor/leaflet.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -74,6 +74,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--g);
   border-radius:2px;letter-spacing:1px;
 }
 .ftab:hover{color:#8ab89a;border-color:#2a5a3a}
+/* 開關型按鈕：長得跟頁簽一樣，但不參與頁簽切換 */
+.ftab-toggle{
+  padding:2px 12px;background:#0a0a0a;border:1px solid #1a3a2a;
+  color:#4a6a5a;font-family:var(--font);font-size:11px;cursor:pointer;
+  border-radius:2px;letter-spacing:1px;margin-left:8px;
+}
+.ftab-toggle.active{background:#062a2a;border-color:#22e5e5;color:#22e5e5}
 .ftab.active{background:#062a16;border-color:var(--g);color:var(--g)}
 
 /* ── HUD 頁 ─────────────────────── */
@@ -82,6 +89,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--g);
 #eng-panel{flex:2;position:relative;overflow:hidden;min-height:0;border-top:1px solid #0a3a20;background:#000}
 canvas#hud-canvas,canvas#eng-canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 #hud-cam{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+canvas#hud-terr-canvas{position:absolute;top:0;left:0;width:100%;height:100%;display:none;pointer-events:none}
 #hud-cam-controls{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:5}
 #hud-cam-controls button{
   width:30px;height:30px;background:rgba(0,0,0,0.6);border:1px solid #1a4a2a;
@@ -183,6 +191,25 @@ canvas#hud-canvas,canvas#eng-canvas{position:absolute;top:0;left:0;width:100%;he
 }
 .tsd-wpt-label{background:transparent;border:none;box-shadow:none;color:var(--g);font-family:var(--font);font-size:10px}
 
+/* ── TERR 頁（3D 地形線框） ─────────────────────── */
+#view-terr{flex:1;display:none;position:relative;overflow:hidden;background:#000}
+canvas#terr-canvas{position:absolute;inset:0;width:100%;height:100%}
+#terr-title{
+  position:absolute;top:6px;left:8px;right:8px;
+  display:flex;justify-content:space-between;align-items:center;
+  pointer-events:none;z-index:2;font-size:12px;letter-spacing:1px;color:#22e5e5;
+}
+#terr-info{font-size:10px;color:#ffb300}
+#terr-controls{
+  position:absolute;bottom:10px;right:10px;
+  display:flex;flex-direction:column;gap:4px;z-index:3;
+}
+#terr-controls button{
+  width:32px;height:32px;background:rgba(0,0,0,0.85);
+  border:1px solid #14595a;color:#22e5e5;font-size:16px;
+  cursor:pointer;border-radius:3px;font-family:var(--font);
+}
+
 /* ── RDR 頁 ─────────────────────── */
 #view-rdr{flex:1;display:none;position:relative;overflow:hidden}
 #rdr-map-bg{position:absolute;inset:0;z-index:1}
@@ -259,12 +286,14 @@ canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
     <div id="left-tab-bar">
       <button class="ftab active" data-tab="hud">HUD</button>
       <button class="ftab" data-tab="ufc">UFC</button>
+      <button id="hud-terr-toggle" class="ftab-toggle" title="Overlay 3D terrain on the HUD">TERR</button>
     </div>
 
     <!-- HUD -->
     <div id="view-hud">
       <div id="hud-upper">
         <video id="hud-cam" autoplay playsinline muted></video>
+        <canvas id="hud-terr-canvas"></canvas>
         <canvas id="hud-canvas"></canvas>
         <div id="hud-cam-controls">
           <button id="hud-cam-toggle" title="Camera HUD overlay">📷</button>
@@ -344,6 +373,7 @@ canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
     <div id="right-tab-bar">
       <button class="ftab active" data-tab="tsd">TSD</button>
       <button class="ftab" data-tab="rdr">RDR</button>
+      <button class="ftab" data-tab="terr">TERR</button>
     </div>
 
     <!-- TSD -->
@@ -378,6 +408,19 @@ canvas#rdr-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-event
         <button id="rdr-orient-btn" class="active">HDG<br>UP</button>
       </div>
       <div id="rdr-range-label">RNG <span id="rdr-range-val">320</span>NM</div>
+    </div>
+
+    <!-- TERR -->
+    <div id="view-terr">
+      <canvas id="terr-canvas"></canvas>
+      <div id="terr-title">
+        <span>TERRAIN</span>
+        <span id="terr-info"></span>
+      </div>
+      <div id="terr-controls">
+        <button id="terr-zoom-in">+</button>
+        <button id="terr-zoom-out">−</button>
+      </div>
     </div>
   </div>
 </div>
@@ -557,7 +600,7 @@ function onGpsUpdate(pos){
   STATE.altitudeFt = STATE.altitude * 3.28084;
   STATE.groundSpeed = p.speed || 0;
   STATE.airspeedKts = STATE.groundSpeed * 1.94384;
-  STATE.gpsCourse = p.heading || STATE.heading;
+  STATE.gpsCourse = Number.isFinite(p.heading) ? p.heading : STATE.heading;
   STATE.accuracy = p.accuracy;
   STATE.gpsFixQuality = p.accuracy < 20 ? 'good' : p.accuracy < 100 ? 'degraded' : 'none';
 
@@ -811,17 +854,18 @@ function drawHudReadouts(){
   const aoa = clamp(4 + STATE.pitch*0.3, 0, 20);
 
   hudCtx.save();
-  hudCtx.font = hudFont(22);
+  // 速度與高度是開車時最常看的兩個數字，字級放到 44；往中間靠一點，五位數高度才不會超出右緣
+  hudCtx.font = hudFont(44);
   hudCtx.textAlign = 'right';
-  hudCtx.fillText(String(spd), hx(115), hy(HUD_C.cy)+hs(8));
+  hudCtx.fillText(String(spd), hx(180), hy(HUD_C.cy)+hs(15));
   hudCtx.textAlign = 'left';
-  hudCtx.fillText(String(alt), hx(685), hy(HUD_C.cy)+hs(8));
+  hudCtx.fillText(String(alt), hx(620), hy(HUD_C.cy)+hs(15));
 
-  hudCtx.font = hudFont(10);
+  hudCtx.font = hudFont(18);
   hudCtx.textAlign = 'right';
-  hudCtx.fillText('KTS', hx(115), hy(HUD_C.cy)+hs(24));
+  hudCtx.fillText('KTS', hx(180), hy(HUD_C.cy)+hs(38));
   hudCtx.textAlign = 'left';
-  hudCtx.fillText('FT', hx(685), hy(HUD_C.cy)+hs(24));
+  hudCtx.fillText('FT', hx(620), hy(HUD_C.cy)+hs(38));
 
   hudCtx.font = hudFont(13);
   hudCtx.textAlign = 'left';
@@ -923,7 +967,7 @@ function drawEngPanel(){
 
   engCtx.clearRect(0,0,W,H);
   engCtx.strokeStyle = HUD_GREEN; engCtx.fillStyle = HUD_GREEN;
-  engCtx.textAlign='left'; engCtx.font=`${es(12)}px 'Share Tech Mono',monospace`;
+  engCtx.textAlign='left'; engCtx.font=`${es(18)}px 'Share Tech Mono',monospace`;
   engCtx.fillText(t('引擎','ENGINE'), ex(14), ey(22));
 
   drawEngGauge(ex,ey,es, 210, 150, 95, 'RPM', ENG_STATE.rpm, 0, 110, '%', v=>v.toFixed(0));
@@ -931,13 +975,13 @@ function drawEngPanel(){
 
   const fuelPct = ENG_STATE.fuel/ENG_FUEL_CAPACITY*100;
   engCtx.textAlign='center';
-  engCtx.font = `${es(16)}px 'Share Tech Mono',monospace`;
+  engCtx.font = `${es(28)}px 'Share Tech Mono',monospace`;
   engCtx.fillStyle = fuelPct < 20 ? '#ff3b30' : HUD_GREEN;
-  engCtx.fillText(`FUEL ${Math.round(ENG_STATE.fuel)} LBS (${fuelPct.toFixed(0)}%)`, ex(EG_LW/2), ey(290));
+  engCtx.fillText(`FUEL ${Math.round(ENG_STATE.fuel)} LBS (${fuelPct.toFixed(0)}%)`, ex(EG_LW/2), ey(302));
 
   engCtx.fillStyle = '#2a6a48';
-  engCtx.font = `${es(9.5)}px 'Share Tech Mono',monospace`;
-  engCtx.fillText(t('引擎數據為模擬估算，非真實感測器資料','Engine data is simulated, not real sensor telemetry'), ex(EG_LW/2), ey(316));
+  engCtx.font = `${es(13)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(t('引擎數據為模擬估算，非真實感測器資料','Engine data is simulated, not real sensor telemetry'), ex(EG_LW/2), ey(340));
 }
 
 function drawEngGauge(ex,ey,es, cx,cy,r, label, value, vMin, vMax, unit, fmt){
@@ -968,12 +1012,12 @@ function drawEngGauge(ex,ey,es, cx,cy,r, label, value, vMin, vMax, unit, fmt){
   engCtx.beginPath(); engCtx.arc(gx,gy,es(4),0,Math.PI*2); engCtx.fill();
 
   engCtx.textAlign='center';
-  engCtx.font=`${es(19)}px 'Share Tech Mono',monospace`;
-  engCtx.fillText(fmt(value), gx, gy+es(34));
-  engCtx.font=`${es(10)}px 'Share Tech Mono',monospace`;
-  engCtx.fillText(unit, gx, gy+es(50));
+  engCtx.font=`${es(34)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(fmt(value), gx, gy+es(44));
+  engCtx.font=`${es(17)}px 'Share Tech Mono',monospace`;
+  engCtx.fillText(unit, gx, gy+es(66));
   engCtx.fillStyle='#3a7a58';
-  engCtx.fillText(label, gx, gy-gr-es(10));
+  engCtx.fillText(label, gx, gy-gr-es(12));
   engCtx.restore();
 }
 
@@ -986,6 +1030,7 @@ function renderLoop(ts){
   updateEngineModel(ts);
 
   drawHud();
+  drawHudTerr(ts);
   drawEngPanel();
 
   if(STATE.simMode) updateTsdMap();
@@ -1005,8 +1050,9 @@ function initTsdMap(){
     zoomControl:false, attributionControl:false,
   });
 
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{
-    maxZoom:19, opacity:1,
+  // Esri Canvas 暗灰底圖（免 key）。網址順序是 {z}/{y}/{x}；原生資料只到 z16，再放大用拉伸
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
+    maxZoom:19, maxNativeZoom:16, opacity:1,
   }).addTo(MAP.instance);
   MAP.instance.getPanes().tilePane.style.filter =
     'sepia(1) hue-rotate(90deg) saturate(8) brightness(0.45) contrast(1.15)';
@@ -1113,7 +1159,7 @@ async function initRdrIfNeeded(){
   RDRMAP.instance.getPane('radarPane').style.zIndex = 350;
   RDRMAP.instance.getPane('radarPane').style.pointerEvents = 'none';
 
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
     opacity:1, maxZoom:12,
   }).addTo(RDRMAP.instance);
   RDRMAP.instance.getPanes().tilePane.style.filter =
@@ -1152,14 +1198,17 @@ async function loadRdrFrames(){
 
 function addRdrLayer(frame){
   if(RDRMAP.radarLayer) RDRMAP.instance.removeLayer(RDRMAP.radarLayer);
+  // 網址裡的 512/256 是圖檔解析度不是網格大小：RainViewer 是標準 256 網格，
+  // tileSize 設成 512 會讓座標錯開一級、一律回空白圖磚（跟 index.html 的 WX RADAR 同一個坑）
+  const imgSize = window.devicePixelRatio >= 2 ? 512 : 256;
   RDRMAP.radarLayer = L.tileLayer(
-    `https://tilecache.rainviewer.com${frame.path}/512/{z}/{x}/{y}/4/1_1.png`,
-    { opacity:0.9, tileSize:512, zoomOffset:0, maxZoom:12, pane:'radarPane' }
+    `https://tilecache.rainviewer.com${frame.path}/${imgSize}/{z}/{x}/{y}/2/1_1.png`,
+    { opacity:0.9, tileSize:256, maxNativeZoom:7, maxZoom:12, pane:'radarPane' }
   ).addTo(RDRMAP.instance);
 
   const d = new Date(frame.time * 1000);
-  const hh = d.getHours().toString().padStart(2,'0');
-  const mm = d.getMinutes().toString().padStart(2,'0');
+  const hh = d.getUTCHours().toString().padStart(2,'0');
+  const mm = d.getUTCMinutes().toString().padStart(2,'0');
   document.getElementById('rdr-time').textContent = `${hh}:${mm}Z`;
 }
 
@@ -1292,19 +1341,437 @@ function initRdrControls(){
 }
 
 // 分頁切換（左：HUD/UFC，右：TSD/RDR）
+// ═══════════════════════════════════════════════
+// TERR. 3D 地形（以目前位置為中心抓高程圖磚，算等高線後用透視投影畫成線框，視角隨航向旋轉）
+// 高程來源：AWS Terrain Tiles（terrarium 編碼，免 key、可跨網域讀取）
+// ═══════════════════════════════════════════════
+const TERR_Z = 11;        // 圖磚層級，台灣緯度約 70 m/px
+const TERR_WIN = 200;     // 取樣視窗邊長（px），約 14 km 見方
+const TERR_STEP = 2;      // 每幾個 px 取一個高度點
+const TERR_MAX_SEGS = 24000; // 線段太多車機畫不動，超過就把等高距加倍重算
+const TERR_REFETCH_M = 3000; // 離上次抓取中心多遠才重抓
+const TERR_ZOOMS = [0.22, 0.36, 0.55]; // 攝影機後退距離（佔地形邊長的比例）
+
+const TERR = {
+  status: 'idle',   // idle | loading | ready | error
+  lat0: null, lon0: null,
+  mpp: 0, extent: 0,     // 每 px 公尺數、地形邊長（公尺）
+  grid: null, n: 0,      // 高度網格（公尺）與每邊點數
+  segs: null,            // Float32Array，每段 [x1,y1,x2,y2,z]，單位公尺，原點在抓取中心
+  interval: 0, exag: 1, maxElev: 0,
+  zoomIdx: 1,
+  lastTryTs: 0,
+};
+let terrCanvas, terrCtx, terrAnimId, terrLastDrawTs = 0;
+
+function terrLoadTile(x, y){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.crossOrigin = 'anonymous'; // 沒有這行 canvas 會被標成 tainted，讀不出像素
+    img.onload = ()=>resolve(img);
+    img.onerror = ()=>reject(new Error('tile '+x+'/'+y));
+    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${TERR_Z}/${x}/${y}.png`;
+  });
+}
+
+async function loadTerrain(lat, lon){
+  TERR.status = TERR.segs ? 'ready' : 'loading';
+  TERR.lastTryTs = Date.now();
+  try{
+    const n = Math.pow(2, TERR_Z);
+    const xf = (lon+180)/360*n;
+    const latRad = lat*Math.PI/180;
+    const yf = (1 - Math.asinh(Math.tan(latRad))/Math.PI)/2*n;
+    // 抓 2×2 四張圖磚，往位置比較靠近的那一側延伸，確保取樣視窗完整落在裡面
+    const x0 = (xf - Math.floor(xf)) < 0.5 ? Math.floor(xf)-1 : Math.floor(xf);
+    const y0 = (yf - Math.floor(yf)) < 0.5 ? Math.floor(yf)-1 : Math.floor(yf);
+    const imgs = await Promise.all([
+      terrLoadTile(x0, y0), terrLoadTile(x0+1, y0),
+      terrLoadTile(x0, y0+1), terrLoadTile(x0+1, y0+1),
+    ]);
+    const off = document.createElement('canvas');
+    off.width = 512; off.height = 512;
+    const octx = off.getContext('2d', { willReadFrequently:true });
+    octx.drawImage(imgs[0], 0, 0);   octx.drawImage(imgs[1], 256, 0);
+    octx.drawImage(imgs[2], 0, 256); octx.drawImage(imgs[3], 256, 256);
+
+    const px = Math.round((xf-x0)*256), py = Math.round((yf-y0)*256);
+    const data = octx.getImageData(px-TERR_WIN/2, py-TERR_WIN/2, TERR_WIN, TERR_WIN).data;
+
+    const g = TERR_WIN/TERR_STEP;
+    const raw = new Float32Array(g*g);
+    for(let j=0;j<g;j++){
+      for(let i=0;i<g;i++){
+        const k = ((j*TERR_STEP)*TERR_WIN + i*TERR_STEP)*4;
+        // terrarium：高度 = R*256 + G + B/256 - 32768；海底是負值，一律壓成 0
+        raw[j*g+i] = Math.max(0, data[k]*256 + data[k+1] + data[k+2]/256 - 32768);
+      }
+    }
+    // 3×3 平均一次，等高線才不會跟著像素鋸齒抖
+    const grid = new Float32Array(g*g);
+    let maxElev = 0;
+    for(let j=0;j<g;j++){
+      for(let i=0;i<g;i++){
+        let sum = 0, cnt = 0;
+        for(let dj=-1;dj<=1;dj++){
+          for(let di=-1;di<=1;di++){
+            const jj = j+dj, ii = i+di;
+            if(jj<0||jj>=g||ii<0||ii>=g) continue;
+            sum += raw[jj*g+ii]; cnt++;
+          }
+        }
+        const v = sum/cnt;
+        grid[j*g+i] = v;
+        if(v > maxElev) maxElev = v;
+      }
+    }
+
+    TERR.mpp = 156543.03*Math.cos(latRad)/n;
+    TERR.extent = TERR_WIN*TERR.mpp;
+    TERR.grid = grid; TERR.n = g; TERR.maxElev = maxElev;
+    TERR.lat0 = lat; TERR.lon0 = lon;
+    // 平地起伏小，垂直方向放大才看得出形狀；高山則接近真實比例
+    TERR.exag = clamp(TERR.extent*0.2/Math.max(maxElev, 1), 1, 5);
+    buildTerrContours();
+    TERR.status = 'ready';
+  }catch(e){
+    console.warn('Terrain load failed:', e);
+    if(!TERR.segs) TERR.status = 'error';
+  }
+}
+
+// Marching squares：每格依四個角高於/低於等高面的組合，決定線段穿過哪兩條邊
+// 邊的編號 0=上 1=右 2=下 3=左，表內每兩個數字是一條線段
+const TERR_MS = [[],[3,0],[0,1],[3,1],[1,2],[3,0,1,2],[0,2],[3,2],[3,2],[0,2],[0,1,3,2],[1,2],[3,1],[0,1],[3,0],[]];
+
+function buildTerrContours(){
+  const g = TERR.n, grid = TERR.grid;
+  const cell = TERR_STEP*TERR.mpp, half = TERR.extent/2;
+  let interval = [10,20,50,100,200,500].find(v => TERR.maxElev/v <= 40) || 500;
+  let out;
+  for(;;){
+    out = [];
+    const ex = [0,0,0,0], ey = [0,0,0,0];
+    for(let j=0;j<g-1;j++){
+      for(let i=0;i<g-1;i++){
+        const a = grid[j*g+i], b = grid[j*g+i+1], c = grid[(j+1)*g+i+1], d = grid[(j+1)*g+i];
+        const lo = Math.min(a,b,c,d), hi = Math.max(a,b,c,d);
+        if(hi <= 1) continue;
+        // 1 m 那一圈當海岸線，其餘照等高距
+        for(let L = lo < 1 ? 1 : Math.ceil(lo/interval)*interval; L < hi; L = L===1 ? interval : L+interval){
+          const idx = (a>L?1:0) | (b>L?2:0) | (c>L?4:0) | (d>L?8:0);
+          const pairs = TERR_MS[idx];
+          if(!pairs.length) continue;
+          const x = i*cell - half, y = half - j*cell; // y 朝北為正，圖磚列號往南遞增
+          ex[0] = x + cell*(L-a)/(b-a); ey[0] = y;
+          ex[1] = x + cell;             ey[1] = y - cell*(L-b)/(c-b);
+          ex[2] = x + cell*(L-d)/(c-d); ey[2] = y - cell;
+          ex[3] = x;                    ey[3] = y - cell*(L-a)/(d-a);
+          for(let p=0;p<pairs.length;p+=2){
+            out.push(ex[pairs[p]], ey[pairs[p]], ex[pairs[p+1]], ey[pairs[p+1]], L);
+          }
+        }
+      }
+    }
+    if(out.length/5 <= TERR_MAX_SEGS || interval >= 1000) break;
+    interval *= 2;
+  }
+  TERR.segs = new Float32Array(out);
+  TERR.interval = interval;
+}
+
+function terrElevAt(x, y){
+  if(!TERR.grid) return 0;
+  const cell = TERR_STEP*TERR.mpp, half = TERR.extent/2;
+  const i = clamp(Math.round((x+half)/cell), 0, TERR.n-1);
+  const j = clamp(Math.round((half-y)/cell), 0, TERR.n-1);
+  return TERR.grid[j*TERR.n+i];
+}
+
+// 經緯度 → 以抓取中心為原點的公尺座標（東、北）
+function terrLocal(lat, lon){
+  return [
+    (lon-TERR.lon0)*Math.cos(TERR.lat0*Math.PI/180)*111320,
+    (lat-TERR.lat0)*110540,
+  ];
+}
+
+// F/A-18 俯視輪廓的右半邊（機長為 1，機鼻朝 +y），左半邊鏡射產生
+const TERR_JET_HALF = [
+  [0,0.5],[0.035,0.38],[0.05,0.22],[0.095,0.04],   // 機鼻 → 邊條
+  [0.36,-0.12],[0.36,-0.2],[0.09,-0.22],           // 主翼
+  [0.08,-0.3],[0.22,-0.42],[0.22,-0.48],[0.07,-0.44], // 水平尾翼
+  [0.07,-0.5],                                     // 噴嘴
+];
+const TERR_JET_OUTLINE = TERR_JET_HALF.concat(TERR_JET_HALF.slice().reverse().map(([x,y])=>[-x,y]));
+const TERR_JET_NOZZLES = [-0.035, 0.035];
+const TERR_FLAME_MAX_KMH = 120;
+
+// S 是機長（世界座標公尺），pt(x,y,z) 把機身座標投影成螢幕座標，點在攝影機後面時回 null
+function drawTerrJet(ctx2, u, S, pt){
+  const path = (pts, close)=>{
+    const p = pts.map(([x,y,z])=>pt(x*S, y*S, (z||0)*S));
+    if(p.some(v=>!v)) return false;
+    ctx2.beginPath();
+    p.forEach(([px,py],i)=> i ? ctx2.lineTo(px,py) : ctx2.moveTo(px,py));
+    if(close) ctx2.closePath();
+    return true;
+  };
+
+  // 尾焰：長度跟車速成正比（0 → 幾乎看不到，120 km/h 以上 → 全長），每幀加一點隨機抖動
+  const ratio = clamp(STATE.airspeedKts*1.852/TERR_FLAME_MAX_KMH, 0, 1);
+  const len = (0.03 + 0.62*ratio) * (0.92 + Math.random()*0.16);
+  for(const nx of TERR_JET_NOZZLES){
+    if(path([[nx-0.022,-0.5],[nx,-0.5-len],[nx+0.022,-0.5]], true)){
+      ctx2.fillStyle = `rgba(255,140,20,${0.25+0.35*ratio})`;
+      ctx2.fill();
+      ctx2.strokeStyle = '#ff9a1f'; ctx2.lineWidth = 1.2*u;
+      ctx2.stroke();
+    }
+    if(path([[nx-0.011,-0.5],[nx,-0.5-len*0.5],[nx+0.011,-0.5]], true)){
+      ctx2.fillStyle = 'rgba(255,240,170,0.85)';
+      ctx2.fill();
+    }
+  }
+
+  // 機身：輪廓內塗黑蓋掉後面的等高線，線框才看得清楚
+  ctx2.strokeStyle = '#00ff66'; ctx2.lineWidth = 1.5*u; ctx2.lineJoin = 'round';
+  if(path(TERR_JET_OUTLINE, true)){
+    ctx2.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx2.fill(); ctx2.stroke();
+  }
+  if(path([[0,0.37,0.035],[0.022,0.3,0.035],[0,0.2,0.035],[-0.022,0.3,0.035]], true)) ctx2.stroke(); // 座艙罩
+  for(const sgn of [-1,1]){
+    if(path([[sgn*0.05,0.22],[sgn*0.07,-0.44]], false)) ctx2.stroke(); // 機身側線
+    // 外傾的雙垂直尾翼
+    if(path([[sgn*0.05,-0.26,0],[sgn*0.115,-0.38,0.14],[sgn*0.115,-0.45,0.14],[sgn*0.06,-0.43,0]], false)) ctx2.stroke();
+  }
+}
+
+function initTerrCanvas(){
+  if(terrCanvas) return;
+  terrCanvas = document.getElementById('terr-canvas');
+  terrCtx = terrCanvas.getContext('2d');
+  window.addEventListener('resize', resizeTerrCanvas);
+  document.getElementById('terr-zoom-in').onclick = ()=>{ TERR.zoomIdx = Math.max(0, TERR.zoomIdx-1); };
+  document.getElementById('terr-zoom-out').onclick = ()=>{ TERR.zoomIdx = Math.min(TERR_ZOOMS.length-1, TERR.zoomIdx+1); };
+}
+function resizeTerrCanvas(){
+  if(!terrCanvas) return;
+  const el = document.getElementById('view-terr');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  terrCanvas.width  = el.clientWidth  * dpr;
+  terrCanvas.height = el.clientHeight * dpr;
+}
+function startTerrLoop(){
+  if(terrAnimId) return;
+  (function loop(ts){
+    terrAnimId = requestAnimationFrame(loop);
+    if(ts - terrLastDrawTs < 30) return; // 上限約 30 fps，線段多時車機才撐得住
+    terrLastDrawTs = ts;
+    drawTerrCanvas();
+  })(0);
+}
+function stopTerrLoop(){
+  if(terrAnimId){ cancelAnimationFrame(terrAnimId); terrAnimId=null; }
+}
+
+function updateTerrData(){
+  if(STATE.lat == null || TERR.status === 'loading') return;
+  const now = Date.now();
+  if(TERR.lat0 == null || TERR.status === 'error'){
+    if(now - TERR.lastTryTs > 15000) loadTerrain(STATE.lat, STATE.lon);
+    return;
+  }
+  const [dx,dy] = terrLocal(STATE.lat, STATE.lon);
+  if(Math.hypot(dx,dy) > TERR_REFETCH_M && now - TERR.lastTryTs > 15000){
+    loadTerrain(STATE.lat, STATE.lon);
+  }
+}
+
+function drawTerrCanvas(){
+  if(!terrCtx) return;
+  drawTerrScene(terrCanvas, terrCtx, document.getElementById('terr-info'), false);
+}
+
+// overlay=true 是疊在 HUD 底下的版本：背景透明（相機透視畫面還看得到）、線條調暗讓 HUD 符號保持清楚
+function drawTerrScene(cv, ctx2, info, overlay){
+  updateTerrData();
+  const W = cv.width, H = cv.height;
+  if(!W || !H) return;
+  const u = Math.min(W,H)/400; // 文字與符號的縮放單位
+  if(overlay){
+    ctx2.clearRect(0,0,W,H);
+  } else {
+    ctx2.fillStyle = '#000';
+    ctx2.fillRect(0,0,W,H);
+  }
+
+  if(!TERR.segs){
+    const msg = STATE.lat == null ? 'NO POSITION'
+      : TERR.status === 'error' ? 'NO TERRAIN DATA' : 'LOADING TERRAIN';
+    ctx2.fillStyle = TERR.status === 'error' ? '#ffb300' : '#22e5e5';
+    ctx2.font = `${16*u}px 'Share Tech Mono',monospace`;
+    ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+    ctx2.fillText(msg, W/2, overlay ? H*0.84 : H/2);
+    if(info) info.textContent = '';
+    return;
+  }
+
+  const [ox,oy] = terrLocal(STATE.lat, STATE.lon);
+  const hRad = STATE.heading*Math.PI/180;
+  const ch = Math.cos(hRad), sh = Math.sin(hRad);
+  const exag = TERR.exag;
+  const groundZ = terrElevAt(ox,oy)*exag;
+
+  // 攝影機在自己後上方，往前下方看；focus 是自己腳下的地面點，固定落在畫面偏下的位置
+  const TILT = 34*Math.PI/180;
+  const ct = Math.cos(TILT), st = Math.sin(TILT);
+  const D = TERR.extent*TERR_ZOOMS[TERR.zoomIdx];
+  const camH = D*Math.tan(TILT);
+  const f = W*0.95;
+  const fx = W/2, fy = H*0.64;
+  const NEAR = D*0.08;
+
+  // 世界座標 → 螢幕；回傳深度，太近（在攝影機後面或貼臉）回 0
+  let sx = 0, sy = 0;
+  const project = (wx, wy, wz)=>{
+    const dx = wx-ox, dy = wy-oy;
+    const right = dx*ch - dy*sh;
+    const fwd = dx*sh + dy*ch + D;
+    const up = wz - groundZ - camH;
+    const depth = fwd*ct - up*st;
+    if(depth < NEAR) return 0;
+    sx = fx + f*right/depth;
+    sy = fy - f*(fwd*st + up*ct)/depth;
+    return depth;
+  };
+
+  // 依遠近分三層畫，遠的比較暗，立體感才出得來
+  const paths = [new Path2D(), new Path2D(), new Path2D()];
+  const segs = TERR.segs;
+  const dNear = D*1.0, dFar = D*1.9;
+  for(let k=0;k<segs.length;k+=5){
+    const z = segs[k+4]*exag;
+    const d1 = project(segs[k], segs[k+1], z);
+    if(!d1) continue;
+    const ax = sx, ay = sy;
+    const d2 = project(segs[k+2], segs[k+3], z);
+    if(!d2) continue;
+    if((ax<0 && sx<0) || (ax>W && sx>W) || (ay<0 && sy<0) || (ay>H && sy>H)) continue;
+    const p = paths[d1 < dNear ? 0 : d1 < dFar ? 1 : 2];
+    p.moveTo(ax,ay); p.lineTo(sx,sy);
+  }
+  ctx2.lineWidth = Math.max(1, 1.1*u);
+  ctx2.globalAlpha = overlay ? 0.6 : 1;
+  ctx2.strokeStyle = 'rgba(34,229,229,0.35)'; ctx2.stroke(paths[2]);
+  ctx2.strokeStyle = 'rgba(34,229,229,0.65)'; ctx2.stroke(paths[1]);
+  ctx2.strokeStyle = 'rgba(34,229,229,1)';    ctx2.stroke(paths[0]);
+  ctx2.globalAlpha = 1;
+
+  // 航點：從地面立一根柱子，頂端菱形加編號
+  ctx2.font = `${11*u}px 'Share Tech Mono',monospace`;
+  ctx2.textAlign = 'center'; ctx2.textBaseline = 'bottom';
+  const half = TERR.extent/2;
+  STPT.points.forEach((w,i)=>{
+    if(!w) return;
+    const [wx,wy] = terrLocal(w.lat, w.lon);
+    if(Math.abs(wx) > half || Math.abs(wy) > half) return;
+    const base = terrElevAt(wx,wy)*exag;
+    if(!project(wx, wy, base)) return;
+    const bx = sx, by = sy;
+    if(!project(wx, wy, base + TERR.extent*0.06)) return;
+    const color = i===STPT.activeIndex ? '#ffb300' : '#00ff66';
+    ctx2.strokeStyle = color; ctx2.fillStyle = color; ctx2.lineWidth = 1.5*u;
+    ctx2.beginPath(); ctx2.moveTo(bx,by); ctx2.lineTo(sx,sy); ctx2.stroke();
+    ctx2.beginPath();
+    ctx2.moveTo(sx, sy-6*u); ctx2.lineTo(sx+5*u, sy); ctx2.lineTo(sx, sy+6*u); ctx2.lineTo(sx-5*u, sy);
+    ctx2.closePath(); ctx2.fill();
+    ctx2.fillText(w.name, sx, sy-8*u);
+  });
+
+  // 自己：高度用 GPS 海拔（不低於地面），跟地面之間拉一條垂線
+  const ownZ = Math.max(groundZ, STATE.altitudeFt/3.28084*exag);
+  if(project(ox, oy, groundZ)){
+    const gx = sx, gy = sy;
+    project(ox, oy, ownZ);
+    ctx2.strokeStyle = '#00ff66'; ctx2.fillStyle = '#00ff66'; ctx2.lineWidth = 1.5*u;
+    if(gy - sy > 2){
+      ctx2.setLineDash([3*u,3*u]);
+      ctx2.beginPath(); ctx2.moveTo(gx,gy); ctx2.lineTo(sx,sy); ctx2.stroke();
+      ctx2.setLineDash([]);
+    }
+    if(overlay){
+      // 疊在 HUD 上時維持小箭頭，免得機身擋住中央的 HUD 符號
+      ctx2.beginPath();
+      ctx2.moveTo(sx, sy-11*u); ctx2.lineTo(sx+8*u, sy+7*u); ctx2.lineTo(sx, sy+2*u); ctx2.lineTo(sx-8*u, sy+7*u);
+      ctx2.closePath(); ctx2.fill();
+    } else {
+      // 機身座標（x 右、y 前、z 上）先依坡度繞機身軸滾轉，再轉到世界座標投影
+      const rollRad = STATE.roll*Math.PI/180;
+      const cr = Math.cos(rollRad), sr = Math.sin(rollRad);
+      const jetZ = ownZ + D*0.008;
+      drawTerrJet(ctx2, u, D*0.14, (x,y,z)=>{
+        const xr = x*cr + z*sr, zr = z*cr - x*sr;
+        return project(ox + xr*ch + y*sh, oy - xr*sh + y*ch, jetZ + zr) ? [sx,sy] : null;
+      });
+    }
+  }
+
+  if(info) info.textContent = `${(TERR.extent/1000).toFixed(0)}KM  CI ${TERR.interval}M  ELEV ${Math.round(groundZ/exag)}M`;
+}
+
+// ── HUD 地形疊加：左側頁簽列的 TERR 開關，把同一份 3D 地形畫在 HUD 符號底下 ──
+const HUD_TERR = { on:false, lastDrawTs:0 };
+let hudTerrCanvas, hudTerrCtx;
+
+function initHudTerr(){
+  hudTerrCanvas = document.getElementById('hud-terr-canvas');
+  hudTerrCtx = hudTerrCanvas.getContext('2d');
+  window.addEventListener('resize', resizeHudTerrCanvas);
+  document.getElementById('hud-terr-toggle').addEventListener('click', ()=>setHudTerr(!HUD_TERR.on));
+  let saved = false;
+  try{ saved = localStorage.getItem('f_hud_terr') === '1'; }catch(e){}
+  if(saved) setHudTerr(true);
+}
+function setHudTerr(on){
+  HUD_TERR.on = on;
+  document.getElementById('hud-terr-toggle').classList.toggle('active', on);
+  hudTerrCanvas.style.display = on ? 'block' : 'none';
+  if(on) resizeHudTerrCanvas();
+  try{ localStorage.setItem('f_hud_terr', on ? '1' : '0'); }catch(e){}
+}
+function resizeHudTerrCanvas(){
+  if(!hudTerrCanvas || !HUD_TERR.on) return;
+  const el = document.getElementById('hud-upper');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  hudTerrCanvas.width  = el.clientWidth  * dpr;
+  hudTerrCanvas.height = el.clientHeight * dpr;
+}
+function drawHudTerr(ts){
+  // offsetParent 為 null 代表 HUD 頁簽目前沒顯示（切到 UFC），不用白畫
+  if(!HUD_TERR.on || hudTerrCanvas.offsetParent === null || ts - HUD_TERR.lastDrawTs < 30) return;
+  HUD_TERR.lastDrawTs = ts;
+  drawTerrScene(hudTerrCanvas, hudTerrCtx, null, true);
+}
+
 function switchLeftTab(tab){
   document.querySelectorAll('#left-tab-bar .ftab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   document.getElementById('view-hud').style.display = tab==='hud' ? 'flex' : 'none';
   const ufcView = document.getElementById('view-ufc');
   if(tab==='ufc'){ ufcView.classList.add('showing'); fitUfcToPanel(); }
   else ufcView.classList.remove('showing');
+  if(tab==='hud') resizeHudTerrCanvas();
 }
 function switchRightTab(tab){
   document.querySelectorAll('#right-tab-bar .ftab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   document.getElementById('view-tsd').style.display = tab==='tsd' ? 'block' : 'none';
   document.getElementById('view-rdr').style.display = tab==='rdr' ? 'block' : 'none';
+  document.getElementById('view-terr').style.display = tab==='terr' ? 'block' : 'none';
   if(tab==='rdr'){ initRdrIfNeeded(); startRdrLoop(); resizeRdrCanvas(); }
   else stopRdrLoop();
+  if(tab==='terr'){ initTerrCanvas(); resizeTerrCanvas(); startTerrLoop(); }
+  else stopTerrLoop();
   if(tab==='tsd' && MAP.instance) MAP.instance.invalidateSize();
 }
 
@@ -1527,9 +1994,10 @@ function initAboutModal(){
 document.addEventListener('DOMContentLoaded', ()=>{
   setupHudCanvas();
   setupEngCanvas();
-  initTsdMap();
   initSensors();
   requestAnimationFrame(renderLoop);
+  // 地圖排在感應器與 render loop 之後：Leaflet 萬一沒載到，HUD 也要照常運作
+  try{ initTsdMap(); }catch(e){ MAP.instance = null; console.warn('TSD map init failed:', e); }
 
   loadStptFromStorage();
   loadStoresFromStorage();
@@ -1537,6 +2005,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   initUfc();
   initAboutModal();
   initHudCamControls();
+  initHudTerr();
 
   document.querySelectorAll('#left-tab-bar .ftab').forEach(b=>{
     b.addEventListener('click', ()=>switchLeftTab(b.dataset.tab));

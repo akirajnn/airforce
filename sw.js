@@ -1,9 +1,11 @@
-const CACHE_NAME = 'g1000-shell-v4';
+const CACHE_NAME = 'g1000-shell-v5';
 const SHELL_ASSETS = [
   'index.html',
   'fighter.html',
   'manifest.json',
   'manifest-fighter.json',
+  'vendor/leaflet.js',
+  'vendor/leaflet.css',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-fighter-192.png',
