@@ -27,7 +27,7 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 - **WX RADAR**：串接 [RainViewer](https://www.rainviewer.com/) 的降水雷達（Universal Blue 官方色階）與紅外線衛星雲圖（灰階原圖用 CSS 濾鏡染成青色，跟座艙色調一致）。新的雷達圖載入完成才淡入替換舊圖，換張時不會閃空白。RainViewer 的衛星雲圖偶爾會整批沒有資料，這時標題列會顯示 `NO SAT DATA`，等上游恢復就會自動出現。
 - **TRAFFIC**：360° PPI 雷達樣式，顯示附近飛機（黃色回波，含旋轉掃描動畫），資料來源 [adsb.lol](https://adsb.lol/) 免費 ADS-B 聚合 API，僅供參考，涵蓋率視 ADS-B 回報範圍而定。**預設是關的**，標題列顯示 `OFFLINE` —— 因為這頁需要自己準備一支代理，設定方式見下方〈TRAFFIC 資料代理設定〉。設定好之後如果上游掛掉，標題列會改顯示 `SRC OFFLINE`。
 - **夜間紅光模式**：左上角 🌙 NIGHT 按鈕，一鍵把 PFD／NAV／WX RADAR／TRAFFIC／MCDU 全部轉成暗紅色調。
-- **中英文切換**：自動偵測系統語言（`navigator.language`），中文系統顯示中文，其餘一律英文。
+- **介面語言**：兩個版本的介面都固定英文，不跟系統語言切換。
 
 ## `fighter.html` 功能（戰機版）
 
@@ -60,6 +60,18 @@ Repo 裡有兩個完全獨立、單一檔案的版本，不需要安裝、不需
 2. 選 **Android** 平台，產生 TWA（Trusted Web Activity）安裝包並下載簽名 APK
 3. 若要全螢幕、不顯示網址列，需在網站根目錄放 `/.well-known/assetlinks.json` 做網域驗證
 4. 把 APK 用隨身碟拷進車機、由內建檔案管理員安裝（需開啟「安裝未知來源」），或用 `adb install` 安裝
+
+#### 車機沒有 Chrome：改用內建的 WebView 殼
+
+PWA Builder 產生的 TWA 需要車機上有 Chrome。沒有的話可以用 `android/` 資料夾裡的 WebView 殼：一個只有單一 Activity 的小 App，全螢幕橫向載入 GitHub Pages 上的儀表板，並把網頁的定位與相機權限請求轉給 Android。最低支援 Android 7，不依賴 Chrome。
+
+建置不需要 Android Studio 或 Gradle，只要 JDK 17 和 Android SDK（`platforms;android-34`、`build-tools;34.0.0`），在 Git Bash 執行：
+
+```
+ANDROID_TOOLS=/w/android-tools android/build.sh
+```
+
+產出在 `android/build/airforce.apk`。簽名金鑰放在 `$ANDROID_TOOLS/keys/`、不在 repo 裡，第一次建置會自動產生一把測試金鑰；之後的版本要用同一把簽，否則得先解除安裝舊版。殼載入的是線上網址，所以儀表板更新後不用重包 APK。
 
 注意：車機通常沒有加速度計／磁力計，`deviceorientation` 抓不到資料時，姿態儀改用 GPS 航向變化模擬坡度（持續同方向轉彎會逐漸傾斜，停止轉向後自動回正），俯仰則維持水平；GPS 定位本身只要車機有內建 GPS 晶片並接到 Android 定位服務，通常可以正常運作。
 

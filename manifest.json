@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "G1000 飛控儀表板",
+  "name": "G1000 Flight Instrument Dashboard",
   "short_name": "G1000 PFD",
-  "description": "手機 GPS/方向感應器驅動的民航風格飛行儀表板",
+  "description": "Airliner-style flight instrument dashboard driven by phone GPS and orientation sensors",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

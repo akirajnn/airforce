@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>G1000 飛控儀表板</title>
+<title>G1000 Flight Instrument Dashboard</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icons/icon-192.png">
@@ -433,13 +433,13 @@ body.night-mode{
   <span>G1000</span>
   <a id="fighter-link" href="fighter.html" title="Fighter version">🛩 FIGHTER</a>
   <button id="about-toggle" title="About">ℹ ABOUT</button>
-  <button id="night-toggle" title="夜間紅光模式">🌙 NIGHT</button>
-  <button id="sound-toggle" title="速度警示音（超過 65／100 km/h 各響一聲）">🔊 SOUND</button>
-  <span class="gps-badge gps-none" id="gps-status">GPS: 無訊號</span>
+  <button id="night-toggle" title="Night red-light mode">🌙 NIGHT</button>
+  <button id="sound-toggle" title="Speed alert chime (one beep each when passing 65 and 100 km/h)">🔊 SOUND</button>
+  <span class="gps-badge gps-none" id="gps-status">GPS: NO SIGNAL</span>
   <span id="sim-badge">[SIM]</span>
-  <span id="https-warn">⚠ 需要 HTTPS 才能使用感應器</span>
-  <span id="orient-status" style="color:#666;font-size:10px">姿態: 等待中</span>
-  <button id="logout-btn" title="登出">⏻ LOGOUT</button>
+  <span id="https-warn">⚠ HTTPS required for sensor access</span>
+  <span id="orient-status" style="color:#666;font-size:10px">ATT: WAITING</span>
+  <button id="logout-btn" title="Logout">⏻ LOGOUT</button>
 </div>
 
 <div id="app-root">
@@ -475,7 +475,7 @@ body.night-mode{
             <button class="mcdu-key" data-fn="PERF">PERF</button>
             <button class="mcdu-key" data-fn="INIT">INIT</button>
             <button class="mcdu-key" data-fn="DATA">DATA</button>
-            <div class="mcdu-knob" id="mcdu-brt" title="亮度+">BRT</div>
+            <div class="mcdu-knob" id="mcdu-brt" title="Brightness +">BRT</div>
           </div>
           <div class="mcdu-fnrow">
             <button class="mcdu-key" data-fn="F-PLN" style="font-size:9px">F-PLN</button>
@@ -484,7 +484,7 @@ body.night-mode{
             <button class="mcdu-key" data-fn="SEC F-PLN" style="font-size:8px">SEC F-PLN</button>
             <button class="mcdu-key" data-fn="ATC COMM" style="font-size:8px">ATC COMM</button>
             <button class="mcdu-key" data-fn="MCDU MENU" style="font-size:7px">MCDU<br>MENU</button>
-            <div class="mcdu-knob" id="mcdu-dim" title="亮度−">DIM</div>
+            <div class="mcdu-knob" id="mcdu-dim" title="Brightness −">DIM</div>
           </div>
         </div>
 
@@ -547,7 +547,7 @@ body.night-mode{
       <div id="map-controls">
         <button id="btn-zoom-in">+</button>
         <button id="btn-zoom-out">−</button>
-        <button id="btn-center" title="中心鎖定">✈</button>
+        <button id="btn-center" title="Center lock">✈</button>
       </div>
     </div>
     <!-- WX RADAR 頁面 -->
@@ -631,9 +631,9 @@ body.night-mode{
 </div>
 
 <div id="ios-modal">
-  <h2>啟用感應器</h2>
-  <p>iOS 需要您的授權才能存取陀螺儀與方向感應器</p>
-  <button id="btn-ios-perm">允許感應器存取</button>
+  <h2>Enable Sensors</h2>
+  <p>iOS requires your permission to access the gyroscope and orientation sensors</p>
+  <button id="btn-ios-perm">Allow Sensor Access</button>
 </div>
 
 <div id="about-modal">
@@ -647,9 +647,9 @@ body.night-mode{
 
 <script>
 // ═══════════════════════════════════════════════
-// 0. 語系（跟隨系統語言：中文系統顯示中文，其餘一律英文）
+// 0. 語系（固定英文，不跟系統語言切換）
 // ═══════════════════════════════════════════════
-const LANG = /^zh/i.test(navigator.language || navigator.userLanguage || '') ? 'zh' : 'en';
+const LANG = 'en';
 function t(zh, en){ return LANG === 'zh' ? zh : en; }
 document.title = t('G1000 飛控儀表板', 'G1000 Flight Instrument Dashboard');
 document.documentElement.lang = LANG === 'zh' ? 'zh-TW' : 'en';
