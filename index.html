@@ -837,6 +837,12 @@ function enableSimMode(){
   SIM.lon = STATE.lon || 121.5637;
 }
 
+function disableSimMode(){
+  STATE.simMode = false;
+  document.getElementById('sim-badge').style.display='none';
+  STATE.trackPoints.length = 0;
+}
+
 // 沒有陀螺儀（例如車機沒有加速度計/磁力計）時，用 GPS 航向模擬姿態：
 // 航向持續往同一方向轉，坡度就漸漸加大；沒在轉的時候自動收斂回 0（平飛）。
 function updateHeadingFallback(ts){
@@ -945,6 +951,8 @@ function startOrientation(){
 // D. GPS 回調
 // ═══════════════════════════════════════════════
 function onGpsUpdate(pos){
+  // A slow first fix (head-unit cold start) arrives after the 5 s sim fallback has kicked in
+  if(STATE.simMode) disableSimMode();
   const p = pos.coords;
   STATE.lat = p.latitude;
   STATE.lon = p.longitude;

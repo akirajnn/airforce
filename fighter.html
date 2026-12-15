@@ -491,6 +491,7 @@ const STATE = {
   orientationAvailable:false,
   vsi:0,
   _altHistory:[],
+  _fixTs:0, _fixCourse:NaN,
   trackPoints:[],
   simMode:false,
   lastFrameTs:0,
@@ -515,6 +516,11 @@ function enableSimMode(){
   document.getElementById('sim-badge').style.display='inline';
   SIM.lat = STATE.lat || 25.0375;
   SIM.lon = STATE.lon || 121.5637;
+}
+function disableSimMode(){
+  STATE.simMode = false;
+  document.getElementById('sim-badge').style.display='none';
+  STATE.trackPoints.length = 0;
 }
 function enableSimOrientation(){}
 
@@ -593,6 +599,8 @@ function startOrientation(){
 // D. GPS 回調
 // ═══════════════════════════════════════════════
 function onGpsUpdate(pos){
+  // A slow first fix (head-unit cold start) arrives after the 5 s sim fallback has kicked in
+  if(STATE.simMode) disableSimMode();
   const p = pos.coords;
   STATE.lat = p.latitude;
   STATE.lon = p.longitude;
@@ -605,6 +613,8 @@ function onGpsUpdate(pos){
   STATE.gpsFixQuality = p.accuracy < 20 ? 'good' : p.accuracy < 100 ? 'degraded' : 'none';
 
   const now = Date.now();
+  STATE._fixTs = now;
+  STATE._fixCourse = p.heading;
   STATE._altHistory.push({alt:STATE.altitudeFt, ts:now});
   if(STATE._altHistory.length > 20) STATE._altHistory.shift();
   STATE.vsi = computeVSI();
@@ -1345,11 +1355,14 @@ function initRdrControls(){
 // TERR. 3D 地形（以目前位置為中心抓高程圖磚，算等高線後用透視投影畫成線框，視角隨航向旋轉）
 // 高程來源：AWS Terrain Tiles（terrarium 編碼，免 key、可跨網域讀取）
 // ═══════════════════════════════════════════════
-const TERR_Z = 11;        // 圖磚層級，台灣緯度約 70 m/px
-const TERR_WIN = 200;     // 取樣視窗邊長（px），約 14 km 見方
+// 圖磚層級跟著車速切換：z13 約 17.5 m/px（視窗 3.5 km），z12 約 35 m/px（視窗 7 km）。
+// 降回近距離的門檻比較低，車速在 100 上下晃的時候才不會來回重抓
+const TERR_Z_NEAR = 13, TERR_Z_FAR = 12;
+const TERR_FAR_ABOVE_KMH = 100, TERR_NEAR_BELOW_KMH = 85;
+const TERR_WIN = 200;     // 取樣視窗邊長（px）
 const TERR_STEP = 2;      // 每幾個 px 取一個高度點
 const TERR_MAX_SEGS = 24000; // 線段太多車機畫不動，超過就把等高距加倍重算
-const TERR_REFETCH_M = 3000; // 離上次抓取中心多遠才重抓
+const TERR_REFETCH_FRAC = 0.23; // 離上次抓取中心多遠才重抓（佔地形邊長的比例，z13 約 800 m）
 const TERR_ZOOMS = [0.22, 0.36, 0.55]; // 攝影機後退距離（佔地形邊長的比例）
 
 const TERR = {
@@ -1360,25 +1373,26 @@ const TERR = {
   segs: null,            // Float32Array，每段 [x1,y1,x2,y2,z]，單位公尺，原點在抓取中心
   interval: 0, exag: 1, maxElev: 0,
   zoomIdx: 1,
+  z: 0, wantZ: TERR_Z_NEAR, // 目前資料的圖磚層級、依車速想要的層級
   lastTryTs: 0,
 };
 let terrCanvas, terrCtx, terrAnimId, terrLastDrawTs = 0;
 
-function terrLoadTile(x, y){
+function terrLoadTile(z, x, y){
   return new Promise((resolve, reject)=>{
     const img = new Image();
     img.crossOrigin = 'anonymous'; // 沒有這行 canvas 會被標成 tainted，讀不出像素
     img.onload = ()=>resolve(img);
     img.onerror = ()=>reject(new Error('tile '+x+'/'+y));
-    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${TERR_Z}/${x}/${y}.png`;
+    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
   });
 }
 
-async function loadTerrain(lat, lon){
+async function loadTerrain(lat, lon, z){
   TERR.status = TERR.segs ? 'ready' : 'loading';
   TERR.lastTryTs = Date.now();
   try{
-    const n = Math.pow(2, TERR_Z);
+    const n = Math.pow(2, z);
     const xf = (lon+180)/360*n;
     const latRad = lat*Math.PI/180;
     const yf = (1 - Math.asinh(Math.tan(latRad))/Math.PI)/2*n;
@@ -1386,8 +1400,8 @@ async function loadTerrain(lat, lon){
     const x0 = (xf - Math.floor(xf)) < 0.5 ? Math.floor(xf)-1 : Math.floor(xf);
     const y0 = (yf - Math.floor(yf)) < 0.5 ? Math.floor(yf)-1 : Math.floor(yf);
     const imgs = await Promise.all([
-      terrLoadTile(x0, y0), terrLoadTile(x0+1, y0),
-      terrLoadTile(x0, y0+1), terrLoadTile(x0+1, y0+1),
+      terrLoadTile(z, x0, y0), terrLoadTile(z, x0+1, y0),
+      terrLoadTile(z, x0, y0+1), terrLoadTile(z, x0+1, y0+1),
     ]);
     const off = document.createElement('canvas');
     off.width = 512; off.height = 512;
@@ -1429,7 +1443,7 @@ async function loadTerrain(lat, lon){
     TERR.mpp = 156543.03*Math.cos(latRad)/n;
     TERR.extent = TERR_WIN*TERR.mpp;
     TERR.grid = grid; TERR.n = g; TERR.maxElev = maxElev;
-    TERR.lat0 = lat; TERR.lon0 = lon;
+    TERR.lat0 = lat; TERR.lon0 = lon; TERR.z = z;
     // 平地起伏小，垂直方向放大才看得出形狀；高山則接近真實比例
     TERR.exag = clamp(TERR.extent*0.2/Math.max(maxElev, 1), 1, 5);
     buildTerrContours();
@@ -1447,7 +1461,7 @@ const TERR_MS = [[],[3,0],[0,1],[3,1],[1,2],[3,0,1,2],[0,2],[3,2],[3,2],[0,2],[0
 function buildTerrContours(){
   const g = TERR.n, grid = TERR.grid;
   const cell = TERR_STEP*TERR.mpp, half = TERR.extent/2;
-  let interval = [10,20,50,100,200,500].find(v => TERR.maxElev/v <= 40) || 500;
+  let interval = [5,10,20,50,100,200,500].find(v => TERR.maxElev/v <= 40) || 500;
   let out;
   for(;;){
     out = [];
@@ -1493,6 +1507,21 @@ function terrLocal(lat, lon){
   return [
     (lon-TERR.lon0)*Math.cos(TERR.lat0*Math.PI/180)*111320,
     (lat-TERR.lat0)*110540,
+  ];
+}
+
+// GPS fixes arrive about once a second; dead-reckon between them so the scene glides instead of stepping.
+// Capped at 2 s so a lost signal freezes the position rather than letting it run away.
+function terrOwnPos(){
+  const dt = (Date.now() - STATE._fixTs)/1000;
+  if(STATE.simMode || !(dt > 0) || !(STATE.groundSpeed > 1) || !Number.isFinite(STATE._fixCourse)){
+    return [STATE.lat, STATE.lon];
+  }
+  const d = STATE.groundSpeed*Math.min(dt, 2);
+  const c = STATE._fixCourse*Math.PI/180;
+  return [
+    STATE.lat + d*Math.cos(c)/110540,
+    STATE.lon + d*Math.sin(c)/(111320*Math.cos(STATE.lat*Math.PI/180)),
   ];
 }
 
@@ -1578,14 +1607,18 @@ function stopTerrLoop(){
 
 function updateTerrData(){
   if(STATE.lat == null || TERR.status === 'loading') return;
-  const now = Date.now();
-  if(TERR.lat0 == null || TERR.status === 'error'){
-    if(now - TERR.lastTryTs > 15000) loadTerrain(STATE.lat, STATE.lon);
+  const kmh = STATE.airspeedKts*1.852;
+  if(kmh > TERR_FAR_ABOVE_KMH) TERR.wantZ = TERR_Z_FAR;
+  else if(kmh < TERR_NEAR_BELOW_KMH) TERR.wantZ = TERR_Z_NEAR;
+
+  if(Date.now() - TERR.lastTryTs <= 15000) return;
+  if(TERR.lat0 == null || TERR.status === 'error' || TERR.wantZ !== TERR.z){
+    loadTerrain(STATE.lat, STATE.lon, TERR.wantZ);
     return;
   }
   const [dx,dy] = terrLocal(STATE.lat, STATE.lon);
-  if(Math.hypot(dx,dy) > TERR_REFETCH_M && now - TERR.lastTryTs > 15000){
-    loadTerrain(STATE.lat, STATE.lon);
+  if(Math.hypot(dx,dy) > TERR.extent*TERR_REFETCH_FRAC){
+    loadTerrain(STATE.lat, STATE.lon, TERR.wantZ);
   }
 }
 
@@ -1618,7 +1651,8 @@ function drawTerrScene(cv, ctx2, info, overlay){
     return;
   }
 
-  const [ox,oy] = terrLocal(STATE.lat, STATE.lon);
+  const [ownLat, ownLon] = terrOwnPos();
+  const [ox,oy] = terrLocal(ownLat, ownLon);
   const hRad = STATE.heading*Math.PI/180;
   const ch = Math.cos(hRad), sh = Math.sin(hRad);
   const exag = TERR.exag;
@@ -1718,7 +1752,7 @@ function drawTerrScene(cv, ctx2, info, overlay){
     }
   }
 
-  if(info) info.textContent = `${(TERR.extent/1000).toFixed(0)}KM  CI ${TERR.interval}M  ELEV ${Math.round(groundZ/exag)}M`;
+  if(info) info.textContent = `${(TERR.extent/1000).toFixed(1)}KM  CI ${TERR.interval}M  ELEV ${Math.round(groundZ/exag)}M`;
 }
 
 // ── HUD 地形疊加：左側頁簽列的 TERR 開關，把同一份 3D 地形畫在 HUD 符號底下 ──
