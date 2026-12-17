@@ -73,6 +73,10 @@ ANDROID_TOOLS=/w/android-tools android/build.sh
 
 產出在 `android/build/airforce.apk`。簽名金鑰放在 `$ANDROID_TOOLS/keys/`、不在 repo 裡，第一次建置會自動產生一把測試金鑰；之後的版本要用同一把簽，否則得先解除安裝舊版。殼載入的是線上網址，所以儀表板更新後不用重包 APK。
 
+定位不走 WebView 的 `navigator.geolocation`：殼自己用 `LocationManager` 讀系統 GPS，每筆定位直接推給網頁（`window.__nativeFix`），回到前景時會重新註冊，超過 30 秒沒有新定位也會自動重新註冊。這是因為部分車機的 WebView 定位在 App 暫停或車機休眠後就不再回報。狀態列的 GPS 徽章會標示定位來源：`GPS[N]` 是殼的原生定位，`GPS[W]` 是瀏覽器定位；超過 5 秒沒有新定位顯示 `LOST`；`NO SIGNAL` 後面的代碼是原因（`E1` 權限被拒、`E2` 定位不可用、`E3` 逾時、`OFF` 系統定位關閉、`PERM` App 沒有定位權限、`NOGPS` 車機沒有 GPS 來源）。改到 `android/` 底下的檔案才需要重包並重裝 APK。
+
+APK 另外帶一個獨立的桌面圖示 **AIRFORCE GPS TEST**：純原生的 GPS 檢查畫面，不經過 WebView 也不需要網路。按 START GPS 手動要定位，畫面會顯示權限、系統 GPS 開關、可見／使用中的衛星數、首次定位花的時間和每筆定位內容；LAST KNOWN 列出各來源最後一次的位置，NETWORK 測試網路定位，SETTINGS 開啟系統定位設定。儀表板沒有位置時，用它分辨是車機本身沒定位，還是定位沒送到網頁。
+
 注意：車機通常沒有加速度計／磁力計，`deviceorientation` 抓不到資料時，姿態儀改用 GPS 航向變化模擬坡度（持續同方向轉彎會逐漸傾斜，停止轉向後自動回正），俯仰則維持水平；GPS 定位本身只要車機有內建 GPS 晶片並接到 Android 定位服務，通常可以正常運作。
 
 ## TRAFFIC 資料代理設定

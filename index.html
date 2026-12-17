@@ -797,10 +797,12 @@ const STATE = {
   groundSpeed:0, airspeedKts:0,
   gpsCourse:0, accuracy:null,
   gpsFixQuality:'none',
+  gpsSource:'', gpsNote:'', // source: 'N' native bridge (Android shell) | 'W' browser geolocation
   heading:0, pitch:0, roll:0,
   orientationAvailable:false,
   vsi:0,
   _altHistory:[],
+  _fixTs:0,
   trackPoints:[],
   simMode:false,
   simTime:0,
@@ -933,10 +935,13 @@ function initSensors(){
 
   // GPS
   if(navigator.geolocation){
-    navigator.geolocation.watchPosition(onGpsUpdate, onGpsError,{
-      enableHighAccuracy:true, maximumAge:500, timeout:10000
-    });
+    gpsWatchId = navigator.geolocation.watchPosition(
+      pos=>{ if(STATE.gpsSource !== 'N'){ STATE.gpsSource = 'W'; onGpsUpdate(pos); } },
+      err=>{ if(STATE.gpsSource !== 'N') onGpsError(err); },
+      { enableHighAccuracy:true, maximumAge:500, timeout:10000 });
   }
+  sensorsReady = true;
+  setInterval(checkGpsStale, 1000);
 
   // 5秒後無GPS → 模擬
   setTimeout(()=>{ if(STATE.lat===null) enableSimMode(); }, 5000);
@@ -962,9 +967,11 @@ function onGpsUpdate(pos){
   STATE.airspeedKts = STATE.groundSpeed * 1.94384;
   STATE.gpsCourse = Number.isFinite(p.heading) ? p.heading : STATE.heading;
   STATE.accuracy = p.accuracy;
+  STATE.gpsNote = '';
   STATE.gpsFixQuality = p.accuracy < 20 ? 'good' : p.accuracy < 100 ? 'degraded' : 'none';
 
   const now = Date.now();
+  STATE._fixTs = now;
 
   // 用「GPS fix 間隔」而非畫面幀率算轉向率，並用低通濾波累積起來——
   // 單次 GPS 航向飄移只會小小推動濾波值，要連續幾筆資料都往同方向轉，
@@ -995,7 +1002,33 @@ function onGpsUpdate(pos){
 
 function onGpsError(err){
   STATE.gpsFixQuality = 'none';
+  STATE.gpsNote = err && err.code ? 'E'+err.code : '';
   updateGpsStatusUI();
+}
+
+// The Android shell reads the system GPS itself and calls these, because the WebView's own
+// geolocation stops delivering fixes on the head unit after a pause or sleep and never recovers.
+let gpsWatchId = null, sensorsReady = false;
+window.__nativeFix = function(lat, lon, alt, spd, hdg, acc){
+  if(!sensorsReady) return;
+  if(STATE.gpsSource !== 'N'){
+    STATE.gpsSource = 'N';
+    if(gpsWatchId != null){ navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
+  }
+  onGpsUpdate({coords:{latitude:lat, longitude:lon, altitude:alt, speed:spd, heading:hdg, accuracy:acc}});
+};
+window.__nativeGpsStatus = function(note){
+  STATE.gpsNote = note;
+  if(sensorsReady) updateGpsStatusUI();
+};
+
+// After the first fix nothing reports a stream that simply stops, so watch its age here.
+function checkGpsStale(){
+  if(STATE.simMode || !STATE._fixTs || STATE.gpsFixQuality === 'lost') return;
+  if(Date.now() - STATE._fixTs > 5000){
+    STATE.gpsFixQuality = 'lost';
+    updateGpsStatusUI();
+  }
 }
 
 function computeVSI(){
@@ -1015,13 +1048,16 @@ function pushTrackPoint(lat, lon){
 
 function updateGpsStatusUI(){
   const el = document.getElementById('gps-status');
+  const tag = 'GPS' + (STATE.gpsSource ? '['+STATE.gpsSource+']' : '') + ': ';
   switch(STATE.gpsFixQuality){
     case 'good':
-      el.textContent=t('GPS: 良好','GPS: GOOD'); el.className='gps-badge gps-good'; break;
+      el.textContent=tag+t('良好','GOOD'); el.className='gps-badge gps-good'; break;
     case 'degraded':
-      el.textContent=t('GPS: 弱','GPS: WEAK'); el.className='gps-badge gps-degraded'; break;
+      el.textContent=tag+t('弱','WEAK'); el.className='gps-badge gps-degraded'; break;
+    case 'lost':
+      el.textContent=tag+t('中斷','LOST'); el.className='gps-badge gps-none'; break;
     default:
-      el.textContent=t('GPS: 無訊號','GPS: NO SIGNAL'); el.className='gps-badge gps-none';
+      el.textContent=tag+t('無訊號','NO SIGNAL')+(STATE.gpsNote ? ' '+STATE.gpsNote : ''); el.className='gps-badge gps-none';
   }
 }
 

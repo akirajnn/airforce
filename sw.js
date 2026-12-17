@@ -1,4 +1,4 @@
-const CACHE_NAME = 'g1000-shell-v5';
+const CACHE_NAME = 'g1000-shell-v6';
 const SHELL_ASSETS = [
   'index.html',
   'fighter.html',
@@ -11,6 +11,7 @@ const SHELL_ASSETS = [
   'icons/icon-fighter-192.png',
   'icons/icon-fighter-512.png'
 ];
+const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
@@ -25,6 +26,7 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Network first, so a deploy shows up on the next launch; the cache only covers no or slow network.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
@@ -33,10 +35,15 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const network = fetch(e.request).then((res) => {
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, res.clone()));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy));
+        }
         return res;
-      }).catch(() => cached);
-      return cached || network;
+      });
+      if (!cached) return network;
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), NETWORK_TIMEOUT_MS));
+      return Promise.race([network.catch(() => cached), timeout]);
     })
   );
 });

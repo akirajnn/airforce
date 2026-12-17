@@ -20,8 +20,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 KEYSTORE="$TOOLS/keys/airforce-test.keystore"
 KEY_PASS="${KEY_PASS:-android}"
-VERSION_CODE="${VERSION_CODE:-1}"
-VERSION_NAME="${VERSION_NAME:-1.0}"
+VERSION_CODE="${VERSION_CODE:-3}"
+VERSION_NAME="${VERSION_NAME:-1.2}"
 
 rm -rf build
 mkdir -p build/res build/gen build/classes build/dex
